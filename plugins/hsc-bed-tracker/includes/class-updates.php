@@ -110,10 +110,18 @@ final class HSC_BT_Updates {
 			/* translators: 1: Plugin or Theme, 2: new version, 3: installed version */
 			return sprintf( __( '%1$s: version %2$s is ready to install (this site has %3$s). Go to Dashboard > Updates.', 'hsc-bed-tracker' ), $name, $update->version, $have );
 		}
+		// The latest release GitHub gave, even if it is not newer. While gathering details the
+		// checker also asks for files the release doesn't have (a changelog, readme, the main
+		// file at the top of the repository) and logs a 404 for each: those don't matter.
+		$found = $checker->getUpdateState()->getUpdate();
+		if ( $found && ! empty( $found->version ) ) {
+			/* translators: 1: Plugin or Theme, 2: installed version, 3: newest version on GitHub */
+			return sprintf( __( '%1$s: up to date (this site has %2$s; the newest on GitHub is %3$s).', 'hsc-bed-tracker' ), $name, $have, $found->version );
+		}
 		$errors = $checker->getLastRequestApiErrors();
 		if ( empty( $errors ) ) {
-			/* translators: 1: Plugin or Theme, 2: installed version */
-			return sprintf( __( '%1$s: up to date (version %2$s).', 'hsc-bed-tracker' ), $name, $have );
+			/* translators: %s: Plugin or Theme */
+			return sprintf( __( '%s: could not check. Try again later.', 'hsc-bed-tracker' ), $name );
 		}
 		$code = 0;
 		foreach ( $errors as $e ) {
