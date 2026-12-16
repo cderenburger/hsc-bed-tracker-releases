@@ -1,16 +1,24 @@
 # Lives in the PUBLIC repository hsc-bed-tracker-releases as .github/workflows/release.yml
 # (copied there by the main repository's Publish release workflow; edit it in releases-repo/).
 #
-# When a version tag (v0.5.1) arrives, zips the plugin and theme and publishes them as a GitHub
-# release. Websites running the plugin find the new version there (docs/UPDATES.md).
+# When a new version arrives on main, zips the plugin and theme and publishes them as GitHub
+# release vX.Y.Z. Websites running the plugin find the new version there (docs/UPDATES.md).
+# Runs on the push to main rather than on the tag: GitHub did not start it for the tag that
+# came in the same push as the first version (Dec 2026). "Run workflow" on the Actions tab
+# runs it by hand; it does nothing if the release already exists.
 name: Release
 
 on:
   push:
-    tags: [ 'v*' ]
+    branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -23,23 +31,28 @@ jobs:
       - name: Build the zips and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           plugin=$(sed -n 's/^[ *]*Version:[[:space:]]*\([0-9.]*\).*/\1/p' plugins/hsc-bed-tracker/hsc-bed-tracker.php | head -1)
           theme=$(sed -n 's/^Version:[[:space:]]*\([0-9.]*\).*/\1/p' themes/hsc/style.css | head -1)
-          if [ "v$plugin" != "$TAG" ] || [ "v$theme" != "$TAG" ]; then
-            echo "::error::Tag $TAG does not match plugin $plugin and theme $theme."
+          if [ -z "$plugin" ] || [ "$plugin" != "$theme" ]; then
+            echo "::error::Plugin version ($plugin) and theme version ($theme) must match."
             exit 1
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists."
+          tag="v$plugin"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Nothing to do."
             exit 0
           fi
           mkdir -p dist
           (cd plugins && zip -rqX ../dist/hsc-bed-tracker.zip hsc-bed-tracker)
           (cd themes && zip -rqX ../dist/hsc-theme.zip hsc)
-          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          git tag -l --format='%(contents)' "$TAG" > notes.md
-          [ -s notes.md ] || echo "Version ${TAG#v}" > notes.md
-          gh release create "$TAG" dist/hsc-bed-tracker.zip dist/hsc-theme.zip \
-            --title "Version ${TAG#v}" --notes-file notes.md --verify-tag
+          # Notes: the tag's message (the pull requests in this version), written by the main
+          # repository. If the tag isn't here, the release makes it on this commit.
+          git fetch -q --force --tags origin || true
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            git tag -l --format='%(contents)' "$tag" > notes.md
+          fi
+          [ -s notes.md ] || echo "Version $plugin" > notes.md
+          gh release create "$tag" dist/hsc-bed-tracker.zip dist/hsc-theme.zip \
+            --title "Version $plugin" --notes-file notes.md --target "$GITHUB_SHA"
+          echo "Released version $plugin: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

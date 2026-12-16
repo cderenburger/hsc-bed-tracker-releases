@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       HSC Bed Tracker
  * Description:       Shared bed board, shelter "Update today" screen, bed holds and shelter referral lists for the Housing Solutions Center.
- * Version:           0.5.0
+ * Version:           0.5.1
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Housing Solutions Center
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'HSC_BT_VERSION', '0.5.0' );
+define( 'HSC_BT_VERSION', '0.5.1' );
 define( 'HSC_BT_DB_VERSION', '14' );
 define( 'HSC_BT_FILE', __FILE__ );
 define( 'HSC_BT_DIR', plugin_dir_path( __FILE__ ) );
