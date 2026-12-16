@@ -1,0 +1,28 @@
+/* Program and bed type edit screens in wp-admin. */
+.hsc-admin-fields .hsc-field {
+	margin: 0 0 1rem;
+}
+
+.hsc-admin-fields label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 0.25rem;
+}
+
+.hsc-admin-fields .hsc-field--checkbox label {
+	font-weight: 400;
+}
+
+.hsc-admin-fields input[type="text"],
+.hsc-admin-fields input[type="tel"],
+.hsc-admin-fields input[type="number"],
+.hsc-admin-fields select,
+.hsc-admin-fields textarea {
+	width: 100%;
+	max-width: 36rem;
+}
+
+.hsc-admin-fields .hsc-help {
+	color: #50575e;
+	margin: 0.25rem 0 0;
+}

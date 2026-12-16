@@ -1,0 +1,43 @@
+/*
+ * Dark mode colors. Loaded on the front end only (not in the block editor).
+ *
+ * The site is always light until someone presses the Dark mode button in the
+ * header; that sets <html data-theme="dark"> and the choice is remembered in
+ * that browser. Every pair below is checked for WCAG 2.2 AA contrast: 4.5:1
+ * for text, 3:1 for borders, stripes and focus rings (npm run e2e:dark).
+ */
+
+:root[data-theme="dark"] {
+	color-scheme: dark;
+}
+
+/*
+ * WordPress 6.5 sets its color variables on <body>, newer versions on <html>
+ * (:root), so set them on both. The "custom" variables are set directly
+ * rather than pointing at the preset ones, so each resolves to its dark value.
+ */
+:root[data-theme="dark"],
+:root[data-theme="dark"] body {
+	--wp--preset--color--base: #0f1612;
+	--wp--preset--color--contrast: #e8efe9;
+	--wp--preset--color--primary: #63c98a;
+	--wp--preset--color--subtle: #1f2b24;
+	--wp--preset--color--muted: #b4c3b9;
+	--wp--preset--color--band: #0b2a17;
+	--wp--preset--color--band-text: #e8efe9;
+	--wp--custom--hsc--surface: #17211b;
+	--wp--custom--hsc--muted: #b4c3b9;
+	--wp--custom--hsc--soft: #1f2b24;
+	--wp--custom--hsc--primary-ink: #08170e;
+	--wp--custom--hsc--link: #7fd9a0;
+	--wp--custom--hsc--line: #8a9c90;
+	--wp--custom--hsc--divider: #3a4a40;
+	--wp--custom--hsc--rule: linear-gradient(90deg, #2fa35a, #63c98a 45%, #2fa35a);
+	--wp--custom--hsc--open-bg: #143a22;
+	--wp--custom--hsc--open-ink: #a8ebbf;
+	--wp--custom--hsc--amber-bg: #3b2d07;
+	--wp--custom--hsc--amber-ink: #ffd27a;
+	--wp--custom--hsc--amber-bar: #d99a2b;
+	--wp--custom--hsc--red-bg: #3f1519;
+	--wp--custom--hsc--red-ink: #ffb0b5;
+}

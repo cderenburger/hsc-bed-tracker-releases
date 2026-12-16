@@ -1,0 +1,31 @@
+/*
+ * Accessibility fixes for WordPress's own screens that staff use: the login page, My account
+ * (wp-admin profile) and the WordPress toolbar HSC leads see. Found by npm run a11y.
+ */
+
+/* A clear focus ring (WCAG 2.4.7, 3:1 against what is behind it), also in Windows High Contrast. */
+.login :focus-visible,
+.wp-admin :focus-visible,
+#wpadminbar :focus-visible {
+	outline: 3px solid #1d2327 !important;
+	outline-offset: 2px !important;
+}
+
+/* On the dark menu and toolbar, the ring is white. */
+.wp-admin #adminmenuwrap :focus-visible,
+.wp-admin #collapse-menu :focus-visible,
+#wpadminbar :focus-visible {
+	outline-color: #fff !important;
+	outline-offset: -3px !important;
+}
+
+/* Nothing slides or fades when the device asks for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+	.login *,
+	.wp-admin *,
+	#wpadminbar,
+	#wpadminbar * {
+		animation: none !important;
+		transition: none !important;
+	}
+}

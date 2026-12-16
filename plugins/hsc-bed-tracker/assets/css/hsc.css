@@ -1,0 +1,1207 @@
+/*
+ * HSC Bed Tracker front-end styles.
+ * Works with any theme; picks up the HSC theme's colors when present.
+ * Colors are checked for WCAG 2.2 AA contrast (4.5:1 text, 3:1 controls and focus).
+ */
+
+.hsc-app {
+	/* Colors come from the HSC theme (theme.json "custom.hsc", which also switches them for dark mode); the fallbacks are for any other theme. */
+	--hsc-ink: var(--wp--preset--color--contrast, #1b1b1b);
+	--hsc-muted: var(--wp--custom--hsc--muted, #4a4a4a);
+	--hsc-bg: var(--wp--custom--hsc--surface, var(--wp--preset--color--base, #ffffff));
+	--hsc-line: var(--wp--custom--hsc--line, #767676);
+	--hsc-divider: var(--wp--custom--hsc--divider, var(--hsc-divider));
+	--hsc-soft: var(--wp--custom--hsc--soft, #f3f4f6);
+	--hsc-primary: var(--wp--preset--color--primary, #00577a);
+	--hsc-primary-ink: var(--wp--custom--hsc--primary-ink, #ffffff);
+	--hsc-link: var(--wp--custom--hsc--link, var(--hsc-primary));
+	--hsc-open-bg: var(--wp--custom--hsc--open-bg, #e3f3e7);
+	--hsc-open-ink: var(--wp--custom--hsc--open-ink, #14532d);
+	--hsc-amber-bg: var(--wp--custom--hsc--amber-bg, #fff1c7);
+	--hsc-amber-ink: var(--wp--custom--hsc--amber-ink, #6b3e00);
+	--hsc-amber-bar: var(--wp--custom--hsc--amber-bar, #b26b00);
+	--hsc-red-bg: var(--wp--custom--hsc--red-bg, #fde4e4);
+	--hsc-red-ink: var(--wp--custom--hsc--red-ink, #8f1119);
+	--hsc-radius: 8px;
+	color: var(--hsc-ink);
+	font-size: 1rem;
+	line-height: 1.5;
+}
+
+.hsc-app *,
+.hsc-app *::before,
+.hsc-app *::after {
+	box-sizing: border-box;
+}
+
+.hsc-app [hidden] {
+	display: none !important;
+}
+
+.hsc-app .screen-reader-text,
+.screen-reader-text {
+	border: 0;
+	clip: rect(1px, 1px, 1px, 1px);
+	clip-path: inset(50%);
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	padding: 0;
+	position: absolute !important;
+	width: 1px;
+	word-wrap: normal !important;
+}
+
+/* Focus: always visible, never removed. */
+.hsc-app a:focus-visible,
+.hsc-app button:focus-visible,
+.hsc-app input:focus-visible,
+.hsc-app select:focus-visible,
+.hsc-app textarea:focus-visible,
+.hsc-app summary:focus-visible,
+.hsc-app .hsc-tile:focus-visible {
+	outline: 3px solid var(--hsc-ink);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 5px var(--hsc-bg);
+}
+
+.hsc-lead {
+	font-size: 1.125rem;
+}
+
+.hsc-help {
+	color: var(--hsc-muted);
+	font-size: 0.9375rem;
+	margin: 0.25rem 0 0;
+}
+
+/* Staff navigation */
+.hsc-staffnav ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	list-style: none;
+	margin: 0 0 1.5rem;
+	padding: 0;
+}
+
+.hsc-staffnav a {
+	border: 2px solid var(--hsc-primary);
+	border-radius: 999px;
+	color: var(--hsc-primary);
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0.4rem 1rem;
+	text-decoration: none;
+	font-weight: 600;
+}
+
+.hsc-staffnav a[aria-current="page"] {
+	background: var(--hsc-primary);
+	color: var(--hsc-primary-ink);
+}
+
+.hsc-staffnav a:hover {
+	text-decoration: underline;
+}
+
+/* Notices */
+.hsc-notice {
+	background: var(--hsc-soft);
+	border-left: 6px solid var(--hsc-primary);
+	border-radius: var(--hsc-radius);
+	margin: 0 0 1.25rem;
+	padding: 0.75rem 1rem;
+}
+
+.hsc-notice--success {
+	background: var(--hsc-open-bg);
+	border-color: var(--hsc-open-ink);
+	color: var(--hsc-open-ink);
+}
+
+.hsc-notice--error {
+	background: var(--hsc-red-bg);
+	border-color: var(--hsc-red-ink);
+	color: var(--hsc-red-ink);
+}
+
+/* Links in an error notice ("Where to go instead") take its ink: underlined, full contrast. */
+.hsc-notice--error a {
+	color: inherit;
+}
+
+.hsc-denied .hsc-linklist {
+	margin: 0.25rem 0 0;
+}
+
+.hsc-callout {
+	background: var(--hsc-red-bg);
+	border-radius: var(--hsc-radius);
+	color: var(--hsc-red-ink);
+	font-weight: 600;
+	padding: 0.5rem 0.75rem;
+}
+
+.hsc-callout a {
+	color: inherit;
+}
+
+/* My referrals: "Needs attention" summary. */
+.hsc-attention {
+	background: var(--hsc-red-bg);
+	border-left: 4px solid var(--hsc-red-ink);
+	border-radius: var(--hsc-radius);
+	color: var(--hsc-red-ink);
+	margin-block: 1rem;
+	padding: 0.5rem 1rem;
+}
+
+.hsc-attention h3 {
+	margin-block: 0.25rem 0.5rem;
+}
+
+.hsc-attention ul {
+	margin: 0;
+	padding-left: 1.25rem;
+}
+
+.hsc-attention li + li {
+	margin-top: 0.25rem;
+}
+
+.hsc-attention a {
+	color: inherit;
+	font-weight: 600;
+}
+
+.hsc-privacy {
+	background: var(--hsc-amber-bg);
+	border-radius: var(--hsc-radius);
+	color: var(--hsc-amber-ink);
+	padding: 0.75rem 1rem;
+}
+
+/* Cards */
+.hsc-card {
+	background: var(--hsc-bg);
+	border: 1px solid var(--hsc-line);
+	border-radius: var(--hsc-radius);
+	margin: 0 0 1.25rem;
+	padding: 1rem 1.25rem;
+}
+
+.hsc-card--amber {
+	border-left: 6px solid var(--hsc-amber-bar);
+}
+
+.hsc-card--red,
+.hsc-card--never {
+	border-left: 6px solid var(--hsc-red-ink);
+}
+
+.hsc-card h2,
+.hsc-card h3,
+.hsc-card__title {
+	font-size: 1.25rem;
+	line-height: 1.3;
+	margin: 0 0 0.25rem;
+}
+
+.hsc-card__agency {
+	color: var(--hsc-muted);
+	margin: 0 0 0.5rem;
+}
+
+/* Badges and tags: always text, never color alone */
+.hsc-badge {
+	border-radius: 999px;
+	display: inline-block;
+	font-size: 0.875rem;
+	font-weight: 700;
+	padding: 0.1rem 0.6rem;
+	vertical-align: middle;
+	background: var(--hsc-soft);
+	color: var(--hsc-ink);
+	border: 1px solid var(--hsc-line);
+}
+
+.hsc-badge--fresh,
+.hsc-badge--open,
+.hsc-badge--stage-moved_in {
+	background: var(--hsc-open-bg);
+	color: var(--hsc-open-ink);
+	border-color: var(--hsc-open-ink);
+}
+
+.hsc-badge--amber,
+.hsc-badge--full,
+.hsc-badge--stage-held,
+.hsc-badge--stage-intake_scheduled {
+	background: var(--hsc-amber-bg);
+	color: var(--hsc-amber-ink);
+	border-color: var(--hsc-amber-ink);
+}
+
+.hsc-badge--red,
+.hsc-badge--moved-elsewhere,
+.hsc-badge--never,
+.hsc-badge--closed,
+.hsc-badge--stage-no_show {
+	background: var(--hsc-red-bg);
+	color: var(--hsc-red-ink);
+	border-color: var(--hsc-red-ink);
+}
+
+.hsc-fresh {
+	margin: 0.25rem 0 0.75rem;
+	color: var(--hsc-muted);
+}
+
+.hsc-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	list-style: none;
+	margin: 0 0 0.75rem;
+	padding: 0;
+}
+
+.hsc-tag {
+	background: var(--hsc-soft);
+	border: 1px solid var(--hsc-line);
+	border-radius: 4px;
+	font-size: 0.875rem;
+	padding: 0.1rem 0.5rem;
+}
+
+/* Forms */
+.hsc-form {
+	margin: 0.75rem 0;
+}
+
+.hsc-form--inline {
+	margin-top: 0.5rem;
+}
+
+.hsc-app fieldset {
+	border: 0;
+	margin: 0 0 1rem;
+	padding: 0;
+	min-width: 0;
+}
+
+.hsc-app legend {
+	font-weight: 700;
+	margin-bottom: 0.5rem;
+	padding: 0;
+}
+
+.hsc-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin: 0 0 1rem;
+}
+
+.hsc-field label {
+	font-weight: 600;
+}
+
+.hsc-field--checkbox label,
+.hsc-checks label,
+.hsc-choice__item {
+	align-items: center;
+	display: flex;
+	font-weight: 400;
+	gap: 0.5rem;
+	min-height: 44px;
+}
+
+.hsc-app input[type="text"],
+.hsc-app input[type="search"],
+.hsc-app input[type="number"],
+.hsc-app input[type="tel"],
+.hsc-app input[type="date"],
+.hsc-app input[type="email"],
+.hsc-app select,
+.hsc-app textarea {
+	background: var(--hsc-bg);
+	border: 2px solid var(--hsc-line);
+	border-radius: 6px;
+	color: var(--hsc-ink);
+	font: inherit;
+	min-height: 44px;
+	padding: 0.4rem 0.6rem;
+	width: 100%;
+	max-width: 32rem;
+}
+
+.hsc-app input[type="checkbox"],
+.hsc-app input[type="radio"] {
+	height: 1.5rem;
+	width: 1.5rem;
+	margin: 0;
+	accent-color: var(--hsc-primary);
+	flex: none;
+}
+
+.hsc-row {
+	display: grid;
+	gap: 0 1rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.hsc-row > legend {
+	grid-column: 1 / -1;
+}
+
+.hsc-checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.25rem;
+}
+
+.hsc-checks > legend {
+	width: 100%;
+}
+
+/* Buttons */
+.hsc-btn {
+	align-items: center;
+	border: 2px solid var(--hsc-primary);
+	border-radius: 6px;
+	cursor: pointer;
+	display: inline-flex;
+	font: inherit;
+	font-weight: 700;
+	gap: 0.25rem;
+	justify-content: center;
+	min-height: 44px;
+	min-width: 44px;
+	padding: 0.5rem 1rem;
+	text-decoration: none;
+	line-height: 1.2;
+}
+
+.hsc-btn--primary {
+	background: var(--hsc-primary);
+	color: var(--hsc-primary-ink);
+}
+
+.hsc-btn--secondary {
+	background: var(--hsc-bg);
+	color: var(--hsc-primary);
+}
+
+.hsc-btn--link {
+	background: transparent;
+	border-color: transparent;
+	color: var(--hsc-primary);
+	text-decoration: underline;
+}
+
+.hsc-btn:hover {
+	text-decoration: underline;
+}
+
+.hsc-btn--wide {
+	width: 100%;
+	max-width: 32rem;
+	min-height: 52px;
+	font-size: 1.0625rem;
+}
+
+.hsc-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+}
+
+/* Stepper (Update today) */
+.hsc-stepper {
+	border-top: 1px solid var(--hsc-divider);
+	padding: 0.75rem 0;
+}
+
+.hsc-stepper__label {
+	display: block;
+	font-size: 1.125rem;
+	font-weight: 700;
+}
+
+.hsc-stepper__hint {
+	color: var(--hsc-muted);
+	margin: 0 0 0.5rem;
+	font-size: 0.9375rem;
+}
+
+.hsc-stepper__controls {
+	align-items: center;
+	display: flex;
+	gap: 0.5rem;
+}
+
+.hsc-app .hsc-stepper__input {
+	font-size: 1.5rem;
+	font-weight: 700;
+	text-align: center;
+	width: 5.5rem;
+	min-height: 52px;
+}
+
+.hsc-stepper__btn {
+	background: var(--hsc-bg);
+	color: var(--hsc-primary);
+	font-size: 1.75rem;
+	flex: none;
+	height: 52px;
+	width: 52px;
+	padding: 0;
+}
+
+/* Bed board */
+.hsc-filters {
+	background: var(--hsc-soft);
+	border-radius: var(--hsc-radius);
+	display: grid;
+	gap: 0 1rem;
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	margin-bottom: 1rem;
+	padding: 1rem;
+}
+
+.hsc-field--grow,
+.hsc-filters .hsc-checks,
+.hsc-filters__actions {
+	grid-column: 1 / -1;
+}
+
+.hsc-filters__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.hsc-refresh {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
+
+.hsc-refresh__status {
+	color: var(--hsc-muted);
+	margin: 0;
+}
+
+.hsc-board__summary {
+	font-weight: 600;
+}
+
+.hsc-board__list,
+.hsc-list,
+.hsc-beds {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.hsc-board__list {
+	display: grid;
+	gap: 0 1.25rem;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+}
+
+.hsc-bed {
+	align-items: center;
+	border-top: 1px solid var(--hsc-divider);
+	display: grid;
+	gap: 0.75rem;
+	grid-template-columns: 4.5rem 1fr auto;
+	padding: 0.75rem 0;
+}
+
+.hsc-bed__count {
+	background: var(--hsc-soft);
+	border-radius: var(--hsc-radius);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 0.35rem;
+	line-height: 1.1;
+}
+
+.hsc-bed--open .hsc-bed__count {
+	background: var(--hsc-open-bg);
+	color: var(--hsc-open-ink);
+}
+
+.hsc-bed--stale .hsc-bed__count {
+	background: var(--hsc-soft);
+	color: var(--hsc-muted);
+	text-decoration: line-through;
+}
+
+.hsc-bed__num {
+	font-size: 1.75rem;
+	font-weight: 800;
+}
+
+.hsc-bed__unit {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-align: center; /* "room open" can wrap to two lines: keep both centered under the number. */
+}
+
+.hsc-bed__name {
+	font-weight: 700;
+	margin: 0;
+}
+
+.hsc-bed__meta {
+	color: var(--hsc-muted);
+	font-size: 0.9375rem;
+	margin: 0;
+}
+
+@media (max-width: 30rem) {
+	.hsc-bed {
+		grid-template-columns: 4rem 1fr;
+	}
+	.hsc-bed__action {
+		grid-column: 1 / -1;
+	}
+	.hsc-bed__action .hsc-btn {
+		width: 100%;
+	}
+}
+
+/* Referral list */
+.hsc-summary {
+	display: grid;
+	gap: 0.25rem 1rem;
+	grid-template-columns: max-content 1fr;
+	margin: 0.5rem 0 0.75rem;
+}
+
+.hsc-summary dt {
+	color: var(--hsc-muted);
+	font-weight: 600;
+}
+
+.hsc-summary dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Severe weather sites: one per line, each address a map link with room to tap. */
+.hsc-sites {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.hsc-sites li + li {
+	margin-top: 0.5rem;
+}
+
+@media (max-width: 30rem) {
+	.hsc-summary {
+		grid-template-columns: 1fr;
+	}
+	.hsc-summary dd {
+		margin-bottom: 0.5rem;
+	}
+}
+
+/* Referred by / Placed by: name, then work phone and email as tap-sized links. */
+.hsc-person__contacts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.25rem;
+}
+
+.hsc-person__contacts a {
+	align-items: center;
+	display: inline-flex;
+	min-height: 44px;
+}
+
+.hsc-referral--closed {
+	background: var(--hsc-soft);
+}
+
+.hsc-stagebtns {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.hsc-stagebtns > legend {
+	width: 100%;
+}
+
+.hsc-details {
+	margin-top: 0.75rem;
+}
+
+.hsc-details summary {
+	cursor: pointer;
+	font-weight: 600;
+	min-height: 44px;
+	display: flex;
+	align-items: center;
+	color: var(--hsc-primary);
+	text-decoration: underline;
+}
+
+.hsc-linklist {
+	padding-left: 1.25rem;
+}
+
+.hsc-linklist li {
+	margin: 0.5rem 0;
+}
+
+.hsc-count {
+	color: var(--hsc-muted);
+}
+
+/* Staff home tiles */
+.hsc-grid {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.hsc-tile {
+	border: 2px solid var(--hsc-primary);
+	border-radius: var(--hsc-radius);
+	color: var(--hsc-ink);
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	padding: 1rem;
+	text-decoration: none;
+}
+
+.hsc-tile__title {
+	color: var(--hsc-primary);
+	font-size: 1.25rem;
+	font-weight: 700;
+	text-decoration: underline;
+}
+
+.hsc-tile:hover {
+	background: var(--hsc-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hsc-app * {
+		transition: none !important;
+		animation: none !important;
+	}
+}
+
+@media (forced-colors: active) {
+	.hsc-badge,
+	.hsc-btn,
+	.hsc-tag {
+		border: 1px solid CanvasText;
+	}
+}
+
+/* Referral list: bed-type groups, rank and action forms */
+.hsc-group {
+	margin: 1.5rem 0 0;
+}
+
+.hsc-group__title {
+	border-bottom: 3px solid var(--hsc-primary);
+	font-size: 1.25rem;
+	margin: 0 0 0.75rem;
+	padding-bottom: 0.25rem;
+}
+
+.hsc-group__title .hsc-count {
+	font-size: 1rem;
+	font-weight: 400;
+}
+
+.hsc-rank {
+	background: var(--hsc-primary);
+	border-radius: 4px;
+	color: var(--hsc-primary-ink);
+	display: inline-block;
+	font-size: 0.9375rem;
+	margin-right: 0.25rem;
+	padding: 0.05rem 0.45rem;
+	vertical-align: middle;
+}
+
+.hsc-actions-block {
+	border-top: 1px solid var(--hsc-divider);
+	padding-top: 0.5rem;
+}
+
+.hsc-actions-block__title {
+	font-weight: 700;
+	margin: 0 0 0.5rem;
+}
+
+.hsc-actions-block .hsc-actions {
+	align-items: flex-end;
+	gap: 0.75rem 1.25rem;
+	margin-bottom: 0.75rem;
+}
+
+.hsc-actionform {
+	align-items: flex-end;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0;
+}
+
+.hsc-actionform .hsc-field {
+	margin: 0;
+}
+
+.hsc-actionform .hsc-field textarea {
+	min-width: min(20rem, 70vw);
+}
+
+.hsc-details .hsc-actionform {
+	margin: 0.5rem 0 0.75rem;
+}
+
+/* Rooms and flexible rooms (0.3.0). */
+.hsc-callout--size {
+	background: var(--hsc-amber-bg);
+	color: var(--hsc-amber-ink);
+}
+
+.hsc-bed__fits {
+	list-style: none;
+	margin: 0.25rem 0 0;
+	padding: 0;
+}
+
+.hsc-bed__fits li {
+	margin: 0;
+}
+
+.hsc-app fieldset.hsc-pool > legend {
+	font-size: 1.0625rem;
+}
+
+.hsc-app fieldset.hsc-room {
+	background: var(--hsc-soft);
+	border-radius: var(--hsc-radius);
+	padding: 0.75rem;
+}
+
+.hsc-app fieldset.hsc-room > legend {
+	float: left;
+	width: 100%;
+	margin-bottom: 0.25rem;
+}
+
+.hsc-room .hsc-row,
+.hsc-room .hsc-checks,
+.hsc-room .hsc-field {
+	clear: both;
+}
+
+.hsc-room .hsc-choice {
+	clear: both;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.25rem;
+}
+
+.hsc-room .hsc-field {
+	margin-bottom: 0.5rem;
+	max-width: 14rem;
+}
+
+.hsc-checks--inline {
+	align-items: center;
+}
+
+.hsc-checks__label {
+	font-weight: 600;
+	margin: 0;
+	width: 100%;
+}
+
+/* "Add to the referral list instead" after a hold that couldn't be placed. */
+.hsc-retry {
+	border-left: 6px solid var(--hsc-primary);
+}
+
+.hsc-retry-edit > summary {
+	cursor: pointer;
+	font-weight: 600;
+	min-height: 24px; /* WCAG 2.2 target size */
+	padding: 0.5rem 0;
+}
+
+/* A form that is being sent: a second click does nothing (see hsc.js). */
+.hsc-app form[aria-busy="true"] [type="submit"] {
+	cursor: progress;
+	opacity: 0.7;
+}
+
+/* Flexible rooms on the bed board: a heading, then one row per kind of open space. */
+.hsc-bed-pool {
+	border-top: 1px solid var(--hsc-divider);
+	padding-top: 0.75rem;
+}
+
+.hsc-bed-pool__name {
+	font-weight: 700;
+	margin: 0;
+}
+
+.hsc-beds--pool .hsc-bed:first-child {
+	border-top: 0;
+}
+
+/* Beds and rooms. */
+.hsc-settings {
+	margin-bottom: 1rem;
+}
+
+.hsc-settings__set {
+	border: 1px solid var(--hsc-line);
+	border-radius: 6px;
+	margin: 0 0 0.75rem;
+	padding: 0.5rem 1rem 0.75rem;
+}
+
+.hsc-settings__set > legend {
+	font-weight: 700;
+	padding: 0 0.25rem;
+}
+
+.hsc-settings .hsc-field--checkbox {
+	margin-bottom: 0.5rem;
+}
+
+.hsc-access {
+	margin-bottom: 0.25rem;
+}
+
+.hsc-beds-type,
+.hsc-beds-add {
+	border-top: 1px solid var(--hsc-divider);
+	padding: 0.5rem 0;
+}
+
+.hsc-beds-retire {
+	border-top: 1px dashed var(--hsc-divider);
+	margin-top: 1rem;
+	padding-top: 0.75rem;
+}
+
+.hsc-retired li {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	padding: 0.25rem 0;
+}
+
+.hsc-muted {
+	color: var(--hsc-muted);
+	font-weight: 400;
+}
+
+/* Fieldsets default to their content's width; let nested ones shrink on phones. */
+.hsc-app fieldset {
+	min-width: 0;
+}
+
+/* 0.3.1: tester fixes. */
+.hsc-notice p {
+	margin: 0;
+}
+
+.hsc-notice--in-card {
+	margin: 0.5rem 0 0.75rem;
+}
+
+.hsc-notice__undo {
+	margin-top: 0.5rem;
+}
+
+/* Reminders that never block (pet, a family with no family room, stale counts): amber, not red. */
+.hsc-callout--pet,
+.hsc-callout--note,
+.hsc-callout--stale {
+	background: var(--hsc-amber-bg);
+	color: var(--hsc-amber-ink);
+}
+
+.hsc-tile--alert {
+	border-left: 6px solid var(--hsc-red-ink);
+}
+
+/* Update today: Save sits right under each set of rooms as well as at the end. */
+.hsc-savebar {
+	margin: 0.75rem 0 0;
+}
+
+.hsc-confirm-all {
+	margin-bottom: 1.25rem;
+}
+
+/* Referral cards: one line for the household; No-show on its own row. */
+.hsc-referral__line {
+	color: var(--hsc-muted);
+	margin: 0.25rem 0 0.5rem;
+}
+
+.hsc-actions--noshow {
+	border-top: 1px dashed var(--hsc-divider);
+	margin-top: 0.75rem;
+	padding-top: 0.5rem;
+}
+
+.hsc-actions--noshow .hsc-help {
+	margin: 0;
+}
+
+.hsc-find {
+	align-items: flex-end;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0 0 1rem;
+}
+
+.hsc-find .hsc-field {
+	margin: 0;
+}
+
+/* My referrals: households that need nothing are folded to one line. */
+.hsc-referral-fold > summary {
+	font-weight: 600;
+	min-height: 44px;
+	padding: 0.5rem 0;
+}
+
+.hsc-referral-fold__places {
+	color: var(--hsc-muted);
+	font-weight: 400;
+}
+
+.hsc-help--ada {
+	font-weight: 600;
+}
+
+.hsc-dropin-strip {
+	background: var(--hsc-soft);
+	border-left: 6px solid var(--hsc-primary);
+	border-radius: var(--hsc-radius);
+	margin: 0 0 1rem;
+	padding: 0.5rem 0.75rem;
+}
+
+.hsc-reminders {
+	background: var(--hsc-amber-bg);
+	border-radius: var(--hsc-radius);
+	color: var(--hsc-amber-ink);
+	margin: 0 0 1rem;
+	padding: 0.5rem 1rem;
+}
+
+.hsc-reminders a {
+	color: inherit;
+}
+
+.hsc-referral-fold__id,
+.hsc-referral-fold .hsc-badge {
+	white-space: nowrap;
+}
+
+.hsc-referral-fold .hsc-badge {
+	margin-left: 0.25rem;
+}
+
+.hsc-referral-fold__places {
+	display: block;
+	flex-basis: 100%;
+	margin-left: 1.25rem;
+}
+
+/* The summary is a flex row: let the places line wrap under the HMIS ID and badges. */
+.hsc-referral-fold > summary {
+	flex-wrap: wrap;
+	gap: 0.25rem 0;
+}
+
+/* Beds and rooms: make it obvious which shelter each card is for */
+.hsc-card--shelter {
+	border-top: 6px solid var(--hsc-primary);
+}
+
+.hsc-card .hsc-shelter-head {
+	font-size: 1.5rem;
+}
+
+.hsc-shelter-head__kicker {
+	display: block;
+	color: var(--hsc-muted);
+	font-size: 0.875rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.hsc-beds-type summary {
+	flex-wrap: wrap;
+	gap: 0 0.4em;
+}
+
+/* "Go to a shelter" links when a screen lists many shelters */
+.hsc-jump {
+	margin: 0 0 1rem;
+}
+
+.hsc-jump__label {
+	font-weight: 600;
+	margin: 0 0 0.25rem;
+}
+
+.hsc-jump ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.hsc-jump a {
+	display: inline-block;
+	min-height: 24px;
+	padding: 0.25rem 0;
+}
+
+/* Same-day placement by outreach: "Place today" sits under Hold, or beside it on a phone. */
+.hsc-bed__action {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+@media (max-width: 30rem) {
+	.hsc-bed__action {
+		flex-direction: row;
+	}
+	.hsc-bed__action .hsc-btn {
+		flex: 1 1 0;
+	}
+}
+
+.hsc-badge--same-day {
+	background: var(--hsc-soft);
+	border-color: var(--hsc-primary);
+	color: var(--hsc-ink);
+	margin-left: 0.25rem;
+}
+
+.hsc-screening__confirm {
+	border-top: 1px solid var(--hsc-divider);
+	font-weight: 700;
+	margin-top: 0.5rem;
+	padding-top: 0.75rem;
+}
+
+/* "HMIS ID to follow": amber until it is due, red once late. Words say which, not only color. */
+.hsc-hmis-due,
+.hsc-hmis-todo {
+	background: var(--hsc-amber-bg);
+	border-left: 4px solid var(--hsc-amber-ink);
+	border-radius: var(--hsc-radius);
+	color: var(--hsc-amber-ink);
+	margin-block: 0.75rem;
+	padding: 0.5rem 1rem;
+}
+
+.hsc-hmis-due--late,
+.hsc-hmis-todo--late {
+	background: var(--hsc-red-bg);
+	border-left-color: var(--hsc-red-ink);
+	color: var(--hsc-red-ink);
+}
+
+.hsc-hmis-todo .hsc-card {
+	color: var(--hsc-ink);
+}
+
+.hsc-hmis-todo .hsc-hmis-due {
+	margin-bottom: 0;
+}
+
+.hsc-hmis-due p {
+	margin: 0 0 0.5rem;
+}
+
+.hsc-hmis-due .hsc-field input {
+	max-width: 14rem;
+}
+
+/* All referrals: the "Needs attention" box folds (it can be long), and the filters wrap on a phone. */
+details.hsc-attention > summary {
+	cursor: pointer;
+	min-height: 44px;
+	padding-block: 0.25rem;
+}
+
+details.hsc-attention > summary h3 {
+	display: inline;
+	font-size: inherit;
+}
+
+.hsc-filters-all .hsc-field {
+	flex: 1 1 12rem;
+}
+
+.hsc-filters-all select,
+.hsc-filters-all input[type="search"] {
+	width: 100%;
+}
+
+/* Keep a phone number on one line ("360-555-0103", not "360-" then "555-0103"). */
+.hsc-app a[href^="tel:"] {
+	white-space: nowrap;
+}
+
+/* HSC locations on the Contact page: one box each, two across on wider screens. */
+.hsc-locations {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+	list-style: none;
+	margin: 1rem 0;
+	padding: 0;
+}
+
+.hsc-location {
+	margin: 0;
+}
+
+.hsc-location .hsc-card__agency {
+	margin-top: 0;
+}
+
+.hsc-contact-more {
+	margin-top: 1rem;
+}

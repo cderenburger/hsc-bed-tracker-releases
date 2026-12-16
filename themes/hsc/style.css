@@ -1,0 +1,256 @@
+/*
+Theme Name: HSC
+Theme URI: https://github.com/cderenburger/hsc-bed-tracker
+Description: Small, accessible block theme for the Housing Solutions Center bed tracker. Layout and branding only; all tracker features live in the HSC Bed Tracker plugin.
+Version: 0.5.0
+Requires at least: 6.5
+Requires PHP: 8.1
+Author: Housing Solutions Center
+Update URI: https://github.com/cderenburger/hsc-bed-tracker-releases
+License: GPL-2.0-or-later
+Text Domain: hsc
+*/
+
+/* Visible focus everywhere (WCAG 2.4.7 / 2.4.11). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+	outline: 3px solid var(--wp--preset--color--contrast);
+	outline-offset: 2px;
+}
+
+/* Underline links in body text so they are not identified by color alone. */
+.wp-block-post-content a:not(.hsc-btn):not(.hsc-tile) {
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.15em;
+}
+
+/* The automatic skip link: make it obvious when focused. */
+.skip-link.screen-reader-text:focus {
+	background: var(--wp--preset--color--base);
+	color: var(--wp--preset--color--contrast);
+	outline: 3px solid var(--wp--preset--color--contrast);
+	padding: 0.75rem 1rem;
+	z-index: 100000;
+}
+
+/* Below WordPress's toolbar (HSC leads), not hidden under it (WCAG 2.4.11). */
+body.admin-bar .skip-link.screen-reader-text:focus {
+	top: calc(var(--wp-admin--admin-bar--height, 32px) + 7px);
+}
+
+/* Header and footer: evergreen band with a green gradient rule (after the county's horizontal rule). */
+.hsc-header,
+.hsc-footer {
+	position: relative;
+}
+
+.hsc-header::after,
+.hsc-footer::before {
+	background: var(--wp--custom--hsc--rule);
+	content: "";
+	height: 4px;
+	left: 0;
+	position: absolute;
+	right: 0;
+}
+
+.hsc-header::after {
+	bottom: 0;
+}
+
+.hsc-footer::before {
+	top: 0;
+}
+
+/* The way in to shelter help, first and larger in the footer (Cory, Dec 9). */
+.hsc-footer__lead {
+	font-size: 1.125rem;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.hsc-header__row {
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+.hsc-header a,
+.hsc-footer a {
+	color: inherit;
+}
+
+/* Comfortable tap targets in the header (WCAG 2.5.8). */
+.hsc-header a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+
+/* On the dark band, focus rings are white. */
+.hsc-header :focus-visible,
+.hsc-footer :focus-visible {
+	outline-color: currentColor;
+}
+
+.hsc-header .hsc-brand {
+	gap: 0.75rem;
+	margin-right: auto;
+	text-decoration: none;
+}
+
+/*
+ * Who is logged in, next to Log out: name (underlined, like Log out) over role,
+ * linking to My account.
+ */
+.hsc-account {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.25rem;
+}
+
+.hsc-header a.hsc-whoami {
+	align-items: flex-start;
+	flex-direction: column;
+	justify-content: center;
+	line-height: 1.2;
+	text-decoration: none;
+}
+
+.hsc-whoami__name {
+	font-weight: 700;
+	overflow-wrap: anywhere;
+	text-decoration: underline;
+}
+
+.hsc-whoami__role {
+	font-size: 0.875rem;
+}
+
+.hsc-whoami:hover .hsc-whoami__name {
+	text-decoration-thickness: 2px;
+}
+
+.screen-reader-text:not(:focus) {
+	border: 0;
+	clip: rect(1px, 1px, 1px, 1px);
+	clip-path: inset(50%);
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	padding: 0;
+	position: absolute;
+	width: 1px;
+	word-wrap: normal;
+}
+
+.hsc-brand__logo {
+	display: block;
+	height: 44px;
+	width: auto;
+}
+
+.hsc-brand__name {
+	border-left: 2px solid currentColor;
+	font-weight: 700;
+	line-height: 1.15;
+	max-width: 5.5em;
+	padding-left: 0.75rem;
+}
+
+.hsc-brand:hover .hsc-brand__name {
+	text-decoration: underline;
+}
+
+/*
+ * Dark mode button: icon only (moon, or sun when dark mode is on), 44px square.
+ * Its name "Dark mode" is read by screen readers and shows as a tooltip on
+ * hover and keyboard focus (Escape hides the tooltip).
+ */
+.hsc-mode {
+	align-items: center;
+	background: transparent;
+	border: 1px solid rgba(255, 255, 255, 0.45);
+	border-radius: 50%;
+	color: inherit;
+	cursor: pointer;
+	display: inline-flex;
+	flex: none;
+	height: 32px;
+	justify-content: center;
+	padding: 0;
+	position: relative;
+	width: 32px;
+}
+
+.hsc-mode:hover {
+	background: rgba(255, 255, 255, 0.15);
+}
+
+.hsc-mode[hidden] {
+	display: none;
+}
+
+.hsc-mode svg {
+	height: 18px;
+	width: 18px;
+}
+
+.hsc-mode[aria-pressed="true"] .hsc-mode__moon,
+.hsc-mode[aria-pressed="false"] .hsc-mode__sun {
+	display: none;
+}
+
+.hsc-mode__tip {
+	clip: rect(1px, 1px, 1px, 1px);
+	clip-path: inset(50%);
+	height: 1px;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
+}
+
+.hsc-mode:hover .hsc-mode__tip,
+.hsc-mode:focus-visible .hsc-mode__tip {
+	background: var(--wp--preset--color--contrast);
+	border-radius: 4px;
+	clip: auto;
+	clip-path: none;
+	color: var(--wp--preset--color--base);
+	font-size: 0.875rem;
+	font-weight: 600;
+	height: auto;
+	padding: 0.25rem 0.5rem;
+	right: 0;
+	top: calc(100% + 6px);
+	width: auto;
+	z-index: 10;
+}
+
+/* After Escape: hidden on screen, still read by screen readers. */
+.hsc-mode.is-quiet .hsc-mode__tip {
+	clip: rect(1px, 1px, 1px, 1px);
+	clip-path: inset(50%);
+	height: 1px;
+	padding: 0;
+	width: 1px;
+}
+
+/* Phones: logo on the left, button on the right, "Bed Tracker" under the logo. */
+@media (max-width: 600px) {
+	.hsc-header .hsc-brand {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 0.15rem;
+	}
+
+	.hsc-brand__logo {
+		height: 34px;
+	}
+
+	.hsc-brand__name {
+		border-left: 0;
+		max-width: none;
+		padding-left: 0;
+	}
+}
