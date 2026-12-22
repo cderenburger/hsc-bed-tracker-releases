@@ -146,7 +146,7 @@ final class HSC_BT_Data {
 			return $shelter;
 		}
 		if ( $in_sentence ) {
-			/* translators: 1: program, 2: shelter (agency). Used inside a sentence: "HMIS A-1 at Men's pod (Kitsap Rescue Mission)" */
+			/* translators: 1: program, 2: shelter (agency). Used inside a sentence: "Code K7M-4Q2 at Men's pod (Kitsap Rescue Mission)" */
 			return sprintf( __( '%1$s (%2$s)', 'hsc-bed-tracker' ), $title, $shelter );
 		}
 		/* translators: 1: shelter (agency), 2: program */

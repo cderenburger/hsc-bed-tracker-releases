@@ -193,7 +193,7 @@ final class HSC_BT_Beds {
 			return new WP_Error(
 				'hsc_in_use',
 				sprintf(
-					/* translators: 1: bed type, 2: HMIS client IDs */
+					/* translators: 1: bed type, 2: referral codes */
 					__( '%1$s can\'t be retired yet. These households hold it or are on its list: %2$s. Move their holds, change their bed types, or take them off the list first.', 'hsc-bed-tracker' ),
 					get_the_title( $gid ),
 					implode( ', ', array_map( array( 'HSC_BT_Referrals', 'who' ), $using ) )

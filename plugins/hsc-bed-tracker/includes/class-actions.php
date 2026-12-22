@@ -261,15 +261,14 @@ final class HSC_BT_Actions {
 			array(
 				'program_id'   => $post['program_id'] ?? 0,
 				'bed_group_id' => $post['bed_group_id'] ?? 0,
-				'hmis_id'      => $post['hmis_id'] ?? '',
+				'ref_code'     => $post['ref_code'] ?? '',
 				'adults'       => $post['adults'] ?? 1,
 				'children'     => $post['children'] ?? 0,
 				'needs'        => $post['needs'] ?? array(),
 				'accepted'     => isset( $post['accepted'] ) && is_array( $post['accepted'] ) ? $post['accepted'] : array(),
 				'vuln_score'   => $post['vuln_score'] ?? '',
-				'note'         => $post['note'] ?? '',
 				'same_day'     => ! empty( $post['same_day'] ),
-				'hmis_later'   => ! empty( $post['hmis_later'] ),
+				'once'         => $post['once'] ?? '',
 			)
 		);
 		if ( is_wp_error( $id ) ) {
@@ -279,18 +278,17 @@ final class HSC_BT_Actions {
 			$data = array(
 				'program_id'   => $post['program_id'] ?? 0,
 				'bed_group_id' => $post['bed_group_id'] ?? 0,
-				'hmis_id'      => $post['hmis_id'] ?? '',
+				'ref_code'     => $post['ref_code'] ?? '',
 				'adults'       => $post['adults'] ?? 1,
 				'children'     => $post['children'] ?? 0,
 				'needs'        => isset( $post['needs'] ) && is_array( $post['needs'] ) ? array_map( 'strval', $post['needs'] ) : array(),
 				'accepted'     => isset( $post['accepted'] ) && is_array( $post['accepted'] ) ? array_map( 'absint', $post['accepted'] ) : array(),
 				'vuln_score'   => $post['vuln_score'] ?? '',
-				'note'         => $post['note'] ?? '',
 			);
 			// Same-day placement that couldn't be saved: back to the same form, with what was typed.
 			if ( $same_day && 'hsc_duplicate' !== $id->get_error_code() && absint( $data['bed_group_id'] ) ) {
 				$bed = absint( $data['bed_group_id'] );
-				set_transient( 'hsc_retry_' . get_current_user_id(), $data + array( 'program_id' => HSC_BT_Data::bed_group_program( $bed ), 'same_day' => 1, 'hmis_later' => ! empty( $post['hmis_later'] ), 'screened' => ! empty( $post['screened'] ) ), 10 * MINUTE_IN_SECONDS );
+				set_transient( 'hsc_retry_' . get_current_user_id(), $data + array( 'program_id' => HSC_BT_Data::bed_group_program( $bed ), 'same_day' => 1, 'screened' => ! empty( $post['screened'] ) ), 10 * MINUTE_IN_SECONDS );
 				self::set_notice( 'error', $id->get_error_message() );
 				$kind = sanitize_key( (string) ( $post['kind'] ?? '' ) );
 				wp_safe_redirect( add_query_arg( array( 'hsc_msg' => 1, 'hsc_retry' => 1 ), HSC_BT_Install::page_url( 'hold', array_filter( array( 'bed' => $bed, 'same_day' => 1, 'kind' => $kind ) ) ) ) );
@@ -299,7 +297,7 @@ final class HSC_BT_Actions {
 			// Already on this shelter's list: take the user straight to that entry.
 			if ( 'hsc_duplicate' === $id->get_error_code() ) {
 				$pid   = absint( $data['bed_group_id'] ) ? HSC_BT_Data::bed_group_program( absint( $data['bed_group_id'] ) ) : absint( $data['program_id'] );
-				$entry = HSC_BT_Referrals::open_entry( $pid, HSC_BT_Referrals::clean_hmis_id( (string) $data['hmis_id'] ) );
+				$entry = HSC_BT_Referrals::open_entry( $pid, HSC_BT_Referrals::clean_code( (string) $data['ref_code'] ) );
 				if ( $entry ) {
 					self::set_notice( 'error', $id->get_error_message(), HSC_BT_Data::can_edit_program( $pid ) ? array() : array( 'phone' => $pid ) );
 					wp_safe_redirect( add_query_arg( 'hsc_msg', 1, HSC_BT_Install::page_url( 'referrals', array( 'program' => $pid ) ) ) . '#referral-' . (int) $entry->id );
@@ -328,13 +326,7 @@ final class HSC_BT_Actions {
 				HSC_BT_Rooms::place_label( (int) $r->bed_group_id, (string) $r->room ),
 				HSC_BT_Data::program_label( $pid, true )
 			);
-			if ( '' === (string) $r->hmis_id ) {
-				$text .= ' ' . sprintf(
-					/* translators: %s: date */
-					__( 'HMIS ID to follow: add it on My referrals by %s.', 'hsc-bed-tracker' ),
-					wp_date( 'l, F j', strtotime( HSC_BT_Referrals::hmis_due( $r ) . ' 12:00' ) )
-				);
-			}
+			$text .= ' ' . self::code_text( $r );
 			$size = HSC_BT_Rooms::size_warning( $r );
 			self::set_notice( 'success', html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) . ( $size ? ' ' . $size : '' ), array( 'phone' => $pid ) );
 			wp_safe_redirect( add_query_arg( 'hsc_msg', 1, HSC_BT_Install::page_url( 'mine' ) ) . '#referral-' . $id );
@@ -364,6 +356,7 @@ final class HSC_BT_Actions {
 				);
 			}
 		}
+		$text .= ' ' . self::code_text( $r );
 		// Warn, don't block: they may have left the other shelter since.
 		$moved = HSC_BT_Referrals::moved_in_elsewhere( $r );
 		if ( $moved ) {
@@ -379,13 +372,28 @@ final class HSC_BT_Actions {
 		exit;
 	}
 
+	/**
+	 * "Referral code K7M-4Q2 ...": said after every new entry, so staff can write it down.
+	 * The tracker never records who a code belongs to: each agency keeps that in its own records.
+	 */
+	public static function code_text( object $r ): string {
+		$new = count( HSC_BT_Referrals::entries_for_code( (string) $r->ref_code ) ) < 2;
+		return sprintf(
+			/* translators: %s: referral code such as K7M-4Q2 */
+			$new
+				? __( 'Referral code: %s. Write it in your agency\'s own secure client records now, so you know who it is. This tracker never stores who a code belongs to. Use the same code to refer this household to other shelters.', 'hsc-bed-tracker' )
+				: __( 'Referral code: %s (the same code as on the household\'s other lists).', 'hsc-bed-tracker' ),
+			(string) $r->ref_code
+		);
+	}
+
 	public static function update_referral(): void {
 		self::check( 'hsc_update_referral' );
 		$post   = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification
 		$id     = absint( $post['referral_id'] ?? 0 );
 		$action = sanitize_key( (string) ( $post['do'] ?? '' ) );
 		$args   = array();
-		foreach ( array( 'bed_group_id', 'intake_date', 'reason', 'note', 'adults', 'children', 'vuln_score', 'list', 'hmis_id' ) as $key ) {
+		foreach ( array( 'bed_group_id', 'intake_date', 'reason', 'adults', 'children', 'vuln_score', 'list' ) as $key ) {
 			if ( isset( $post[ $key ] ) && ! is_array( $post[ $key ] ) ) {
 				$args[ $key ] = (string) $post[ $key ];
 			}
@@ -416,23 +424,19 @@ final class HSC_BT_Actions {
 		if ( $size ) {
 			self::done( 'success', __( 'Bed held.', 'hsc-bed-tracker' ) . ' ' . $size, 'referral-' . $id );
 		}
-		$who = $before ? ( '' === (string) $before->hmis_id ? __( 'The person (HMIS ID to follow)', 'hsc-bed-tracker' ) : HSC_BT_Referrals::who( $before ) ) : '';
+		$who = $before ? HSC_BT_Referrals::who( $before ) : '';
 		// A same-day placement that moved in closes the person's entries on other lists: say so.
 		$others = HSC_BT_Referrals::$closed_others
 			/* translators: %d: entries */
 			? ' ' . sprintf( _n( 'They were taken off %d other referral list.', 'They were taken off %d other referral lists.', HSC_BT_Referrals::$closed_others, 'hsc-bed-tracker' ), HSC_BT_Referrals::$closed_others )
 			: '';
-		if ( 'set_hmis' === $action && $after ) {
-			/* translators: %s: HMIS client ID */
-			self::done( 'success', sprintf( __( 'HMIS ID added: %s.', 'hsc-bed-tracker' ), $after->hmis_id ) . $others, 'referral-' . $id );
-		}
 		if ( 'no_show' === $action ) {
 			self::done(
 				'success',
 				$before && HSC_BT_Referrals::holds_bed( $before )
-					/* translators: %s: HMIS client ID */
+					/* translators: %s: referral code */
 					? sprintf( __( 'No-show recorded for %s. The bed is open again and the household is still on the list.', 'hsc-bed-tracker' ), $who )
-					/* translators: %s: HMIS client ID */
+					/* translators: %s: referral code */
 					: sprintf( __( 'No-show recorded for %s. The household is still on the list.', 'hsc-bed-tracker' ), $who ),
 				'referral-' . $id,
 				array( 'undo' => $id )
@@ -447,13 +451,13 @@ final class HSC_BT_Actions {
 					? sprintf( __( '%s is now full.', 'hsc-bed-tracker' ), $room['name'] )
 					/* translators: 1: room, 2: spots */
 					: sprintf( _n( '%1$s: %2$d spot left.', '%1$s: %2$d spots left.', (int) $room['spots'], 'hsc-bed-tracker' ), $room['name'], (int) $room['spots'] ) ) : '';
-				/* translators: 1: HMIS client ID, 2: room state */
+				/* translators: 1: referral code, 2: room state */
 				self::done( 'success', trim( sprintf( __( '%1$s moved in. %2$s', 'hsc-bed-tracker' ), $who, $now ) ) . $others, 'referral-' . $id );
 			}
 			self::done(
 				'success',
 				sprintf(
-					/* translators: 1: HMIS client ID, 2: bed type, 3: empty count */
+					/* translators: 1: referral code, 2: bed type, 3: empty count */
 					__( '%1$s moved in. %2$s now has %3$d empty.', 'hsc-bed-tracker' ),
 					$who,
 					HSC_BT_Data::plain_title( $bg ),
@@ -468,14 +472,13 @@ final class HSC_BT_Actions {
 			'intake_done'    => __( 'Intake marked done.', 'hsc-bed-tracker' ),
 			'undo_no_show'   => __( 'No-show undone. The household is back where it was.', 'hsc-bed-tracker' ),
 			'remove'         => $before ? sprintf(
-				/* translators: 1: HMIS client ID, 2: reason */
+				/* translators: 1: referral code, 2: reason */
 				__( '%1$s removed from the list: %2$s.', 'hsc-bed-tracker' ),
 				$who,
 				HSC_BT_Referrals::close_reasons()[ (string) ( $args['reason'] ?? '' ) ] ?? ''
 			) : __( 'Removed from the list.', 'hsc-bed-tracker' ),
 			'move_up'        => __( 'Moved up.', 'hsc-bed-tracker' ),
 			'move_down'      => __( 'Moved down.', 'hsc-bed-tracker' ),
-			'note'           => __( 'Note saved.', 'hsc-bed-tracker' ),
 			'edit_household' => __( 'Household details saved.', 'hsc-bed-tracker' ),
 			'set_types'      => __( 'Bed types saved.', 'hsc-bed-tracker' ),
 		);

@@ -1040,7 +1040,7 @@
 	margin-left: 1.25rem;
 }
 
-/* The summary is a flex row: let the places line wrap under the HMIS ID and badges. */
+/* The summary is a flex row: let the places line wrap under the referral code and badges. */
 .hsc-referral-fold > summary {
 	flex-wrap: wrap;
 	gap: 0.25rem 0;
@@ -1124,38 +1124,19 @@
 	padding-top: 0.75rem;
 }
 
-/* "HMIS ID to follow": amber until it is due, red once late. Words say which, not only color. */
-.hsc-hmis-due,
-.hsc-hmis-todo {
-	background: var(--hsc-amber-bg);
-	border-left: 4px solid var(--hsc-amber-ink);
-	border-radius: var(--hsc-radius);
-	color: var(--hsc-amber-ink);
-	margin-block: 0.75rem;
-	padding: 0.5rem 1rem;
+/* Referral codes (K7M-4Q2): easy to read aloud and copy. Never split across lines. */
+.hsc-code {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 1.05em;
+	letter-spacing: 0.06em;
+	white-space: nowrap;
 }
 
-.hsc-hmis-due--late,
-.hsc-hmis-todo--late {
-	background: var(--hsc-red-bg);
-	border-left-color: var(--hsc-red-ink);
-	color: var(--hsc-red-ink);
-}
-
-.hsc-hmis-todo .hsc-card {
-	color: var(--hsc-ink);
-}
-
-.hsc-hmis-todo .hsc-hmis-due {
-	margin-bottom: 0;
-}
-
-.hsc-hmis-due p {
-	margin: 0 0 0.5rem;
-}
-
-.hsc-hmis-due .hsc-field input {
+.hsc-code-input {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	letter-spacing: 0.06em;
 	max-width: 14rem;
+	text-transform: uppercase;
 }
 
 /* All referrals: the "Needs attention" box folds (it can be long), and the filters wrap on a phone. */

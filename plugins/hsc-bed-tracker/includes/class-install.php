@@ -13,6 +13,7 @@ final class HSC_BT_Install {
 
 	public static function activate(): void {
 		self::create_tables();
+		self::erase_hmis_ids();
 		HSC_BT_Roles::install();
 		HSC_BT_Post_Types::register();
 		self::seed_terms();
@@ -31,6 +32,9 @@ final class HSC_BT_Install {
 	public static function maybe_upgrade(): void {
 		if ( get_option( 'hsc_bt_db_version' ) !== HSC_BT_DB_VERSION ) {
 			self::create_tables();
+			// Version 15: no HMIS IDs or free-text notes in the tracker (state HMIS rules). Each
+			// household gets a random referral code, then stored HMIS IDs and notes are erased.
+			self::erase_hmis_ids();
 			HSC_BT_Roles::install();
 			// Add pages new in this version once WordPress is fully loaded (existing ones are left alone).
 			add_action( 'init', array( __CLASS__, 'create_pages' ), 20 );
@@ -53,6 +57,46 @@ final class HSC_BT_Install {
 			add_action( 'init', array( 'HSC_BT_Referrals', 'migrate_accepted' ), 20 );
 			update_option( 'hsc_bt_db_version', HSC_BT_DB_VERSION );
 		}
+	}
+
+	/**
+	 * Replace stored HMIS IDs with random referral codes, then erase the IDs and the free-text
+	 * notes for good (the columns are dropped where the database allows; otherwise left empty).
+	 * Entries that shared an HMIS ID share the new code, so a household on several lists is still
+	 * one household. A same-day entry saved with no ID gets a code of its own. Safe to run again.
+	 */
+	public static function erase_hmis_ids(): void {
+		global $wpdb;
+		$t    = HSC_BT_Referrals::table();
+		$cols = array_map( 'strtolower', (array) $wpdb->get_col( "SHOW COLUMNS FROM {$t}" ) ); // phpcs:ignore WordPress.DB
+		$wpdb->suppress_errors( true );
+		if ( in_array( 'hmis_id', $cols, true ) ) {
+			// phpcs:disable WordPress.DB
+			foreach ( (array) $wpdb->get_col( "SELECT DISTINCT LOWER(hmis_id) FROM {$t} WHERE hmis_id <> '' AND ref_code = ''" ) as $hmis ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET ref_code = %s WHERE LOWER(hmis_id) = %s AND ref_code = ''", HSC_BT_Referrals::new_code(), $hmis ) );
+			}
+			$wpdb->query( "UPDATE {$t} SET hmis_id = ''" );
+			$wpdb->query( "ALTER TABLE {$t} DROP COLUMN hmis_id" );
+			// phpcs:enable WordPress.DB
+		}
+		if ( in_array( 'note', $cols, true ) ) {
+			$wpdb->query( "UPDATE {$t} SET note = ''" ); // phpcs:ignore WordPress.DB
+			$wpdb->query( "ALTER TABLE {$t} DROP COLUMN note" ); // phpcs:ignore WordPress.DB
+		}
+		foreach ( (array) $wpdb->get_col( "SELECT id FROM {$t} WHERE ref_code = ''" ) as $id ) { // phpcs:ignore WordPress.DB
+			$wpdb->update( $t, array( 'ref_code' => HSC_BT_Referrals::new_code() ), array( 'id' => (int) $id ) ); // phpcs:ignore WordPress.DB
+		}
+		if ( in_array( 'hmis_id', $cols, true ) || in_array( 'note', $cols, true ) ) {
+			// Rebuild the table so the erased values don't linger in its storage (MySQL).
+			$wpdb->query( "OPTIMIZE TABLE {$t}" ); // phpcs:ignore WordPress.DB
+		}
+		$wpdb->suppress_errors( false );
+		// Short-lived copies: duplicate-check locks (named from a hash of the ID), a form kept for
+		// a retry, and on-screen messages, which could hold an HMIS ID or a note.
+		foreach ( array( 'hsc_lock_', '_transient_hsc_retry_', '_transient_timeout_hsc_retry_', '_transient_hsc_notice_', '_transient_timeout_hsc_notice_' ) as $start ) {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $start ) . '%' ) ); // phpcs:ignore WordPress.DB
+		}
+		HSC_BT_Referrals::flush_moved_in();
 	}
 
 	/** Move the old single drop-in message into the message for the program's current status. */
@@ -86,7 +130,7 @@ final class HSC_BT_Install {
 				room varchar(20) NOT NULL DEFAULT '',
 				wanted_group bigint(20) unsigned NOT NULL DEFAULT 0,
 				accepted varchar(255) NOT NULL DEFAULT '',
-				hmis_id varchar(32) NOT NULL DEFAULT '',
+				ref_code varchar(8) NOT NULL DEFAULT '',
 				adults tinyint(3) unsigned NOT NULL DEFAULT 1,
 				children tinyint(3) unsigned NOT NULL DEFAULT 0,
 				needs varchar(100) NOT NULL DEFAULT '',
@@ -97,7 +141,6 @@ final class HSC_BT_Install {
 				no_shows tinyint(3) unsigned NOT NULL DEFAULT 0,
 				close_reason varchar(20) NOT NULL DEFAULT '',
 				position smallint(5) unsigned NOT NULL DEFAULT 0,
-				note varchar(255) NOT NULL DEFAULT '',
 				created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 				created_at datetime NOT NULL,
 				updated_at datetime NOT NULL,
@@ -110,6 +153,7 @@ final class HSC_BT_Install {
 				KEY program_stage (program_id,stage),
 				KEY bed_group (bed_group_id),
 				KEY created_by (created_by),
+				KEY ref_code (ref_code),
 				KEY closed_at (closed_at)
 			) {$charset};"
 		);
@@ -130,7 +174,7 @@ final class HSC_BT_Install {
 			) {$charset};"
 		);
 
-		// Append-only reporting events (see class-events.php). No client names or HMIS IDs.
+		// Append-only reporting events (see class-events.php). No client names, HMIS IDs or referral codes.
 		dbDelta(
 			"CREATE TABLE {$events} (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

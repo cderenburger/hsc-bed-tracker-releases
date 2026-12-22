@@ -6,7 +6,7 @@
  * Rules:
  * - Rows are only ever inserted. Nothing in the plugin updates or deletes them, and they
  *   are kept when referrals are purged.
- * - No client names, HMIS IDs, notes or contact details. Household makeup and
+ * - No client names, HMIS IDs, referral codes or contact details. Household makeup and
  *   vulnerability score are kept so demand can be described without identifying anyone.
  * - Bed type and population are copied as text at the time of the event, so renaming a
  *   bed type later doesn't rewrite history.

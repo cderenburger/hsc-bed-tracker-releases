@@ -39,7 +39,7 @@ final class HSC_BT_Access {
 
 	/**
 	 * A Viewer: a read-only case worker. Sees the bed board, drop-in status and program pages,
-	 * but no referral lists, staff contacts, intake notes, HMIS IDs or notes.
+	 * but no referral lists, staff contacts, intake notes or referral codes.
 	 */
 	public static function is_viewer(): bool {
 		return self::is_staff() && ! current_user_can( 'hsc_see_private' );

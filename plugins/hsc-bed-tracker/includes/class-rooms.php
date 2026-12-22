@@ -396,7 +396,7 @@ final class HSC_BT_Rooms {
 
 	public static function ada_room_text( string $room, int $program_id ): string {
 		return sprintf(
-			/* translators: 1: room name, 2: HMIS client IDs */
+			/* translators: 1: room name, 2: referral codes */
 			__( '%1$s is an ADA room, kept for households that need ADA, and these are waiting at this shelter: %2$s. Hold it for one of them first.', 'hsc-bed-tracker' ),
 			$room,
 			implode( ', ', HSC_BT_Referrals::waiting_ids( $program_id, array( 'accessible' ) ) )

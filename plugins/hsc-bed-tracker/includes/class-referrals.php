@@ -6,8 +6,10 @@
  * bed ("On list"), or hold a specific bed type. While a hold is active, that bed is not open
  * to anyone else.
  *
- * Client data is kept to the minimum: HMIS client ID, household makeup, a few yes/no needs,
- * vulnerability score and a short note. No names, birth dates or phone numbers.
+ * Client data is kept to the minimum: a random referral code the tracker makes, household
+ * makeup, a few yes/no needs and vulnerability score. No HMIS IDs, names, birth dates, phone
+ * numbers or free-text notes. The code is not built from anything about the person, so the
+ * tracker holds no link to an HMIS record: staff keep that link in their own agency's records.
  *
  * @package HSC_Bed_Tracker
  */
@@ -281,7 +283,7 @@ final class HSC_BT_Referrals {
 			return null;
 		}
 		return sprintf(
-			/* translators: 1: bed type, 2: needs, 3: HMIS client IDs */
+			/* translators: 1: bed type, 2: needs, 3: referral codes */
 			__( '%1$s is kept for households listed as “%2$s”, and these are waiting at this shelter: %3$s. Hold it for one of them first. If one can\'t take it, remove them from the list or fix their needs.', 'hsc-bed-tracker' ),
 			get_the_title( $bed_group_id ),
 			$needs,
@@ -289,12 +291,11 @@ final class HSC_BT_Referrals {
 		);
 	}
 
-	/** "HMIS x" labels of households waiting for any of these needs at a shelter. */
+	/** "Code x" labels of households waiting for any of these needs at a shelter. */
 	public static function waiting_ids( int $program_id, array $needs ): array {
 		$ids = array();
 		foreach ( $needs as $need ) {
 			foreach ( self::waiting_with_need( $program_id, $need ) as $x ) {
-				/* translators: %s: HMIS client ID */
 				$ids[ (int) $x->id ] = self::who( $x );
 			}
 		}
@@ -470,15 +471,69 @@ final class HSC_BT_Referrals {
 		return $out;
 	}
 
-	/** Clean an HMIS client ID: letters, digits and dashes only. */
-	public static function clean_hmis_id( string $raw ): string {
-		return substr( preg_replace( '/[^A-Za-z0-9\-]/', '', $raw ), 0, 32 );
+	/**
+	 * Letters and digits a referral code is made of. No look-alikes (0/O, 1/I/L, 2/Z, 5/S, 8/B, U/V),
+	 * so a code can be read aloud over the phone and typed back without mistakes.
+	 */
+	public const CODE_CHARS = 'ACDEFGHJKMNPQRTWXY34679';
+
+	/**
+	 * A typed referral code in its saved form ("K7M-4Q2"), or '' if it can't be one.
+	 * Case, spaces and dashes don't matter.
+	 */
+	public static function clean_code( string $raw ): string {
+		$raw = strtoupper( preg_replace( '/[\s\-]+/', '', $raw ) );
+		if ( 6 !== strlen( $raw ) || strspn( $raw, self::CODE_CHARS ) !== 6 ) {
+			return '';
+		}
+		return substr( $raw, 0, 3 ) . '-' . substr( $raw, 3 );
+	}
+
+	/**
+	 * A new random referral code no entry has ever used. Random only: never built from an HMIS ID,
+	 * a name, a birth date or anything else about the person.
+	 */
+	public static function new_code(): string {
+		global $wpdb;
+		$max = strlen( self::CODE_CHARS ) - 1;
+		for ( $try = 0; $try < 20; $try++ ) {
+			$code = '';
+			for ( $i = 0; $i < 6; $i++ ) {
+				$code .= self::CODE_CHARS[ random_int( 0, $max ) ];
+			}
+			$code = substr( $code, 0, 3 ) . '-' . substr( $code, 3 );
+			if ( ! $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table() . ' WHERE ref_code = %s LIMIT 1', $code ) ) ) { // phpcs:ignore WordPress.DB
+				return $code;
+			}
+		}
+		return '';
+	}
+
+	/** Every entry with this referral code, open or closed, oldest first. */
+	public static function entries_for_code( string $code ): array {
+		global $wpdb;
+		if ( '' === $code ) {
+			return array();
+		}
+		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE ref_code = %s ORDER BY id', $code ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Is this code still in use: is the household on at least one shelter's list? A code retires
+	 * once the household has moved in or left every list, and then can't be used again.
+	 */
+	public static function code_is_live( string $code ): bool {
+		global $wpdb;
+		$stages = "'" . implode( "','", self::OPEN_STAGES ) . "'";
+		return (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table() . " WHERE ref_code = %s AND stage IN ($stages) LIMIT 1", $code ) ); // phpcs:ignore WordPress.DB
 	}
 
 	/**
 	 * Create a referral (with a held bed when bed_group_id is set).
 	 *
-	 * @param array $data program_id, bed_group_id (hold now), accepted[] (bed types the household can use), hmis_id, adults, children, needs[], vuln_score, note.
+	 * @param array $data program_id, bed_group_id (hold now), accepted[] (bed types the household can use),
+	 *                    ref_code (the household's code from another list; empty makes a new one),
+	 *                    adults, children, needs[], vuln_score, once (form token against double presses).
 	 * @param bool  $check_only Run every check but save nothing (returns true when it would save).
 	 * @return int|true|WP_Error New id.
 	 */
@@ -507,33 +562,41 @@ final class HSC_BT_Referrals {
 			}
 		}
 
-		$hmis = self::clean_hmis_id( (string) ( $data['hmis_id'] ?? '' ) );
-		if ( '' === $hmis && ! ( $same_day && ! empty( $data['hmis_later'] ) ) ) {
+		// A household already on another list keeps its code, so every shelter sees it is the same
+		// household. Empty: a new household, and the tracker makes a new code when it saves.
+		$typed = trim( (string) ( $data['ref_code'] ?? '' ) );
+		$code  = '' === $typed ? '' : self::clean_code( $typed );
+		if ( '' !== $typed && '' === $code ) {
+			return new WP_Error( 'hsc_code', __( 'Check the referral code. A code is 6 letters and numbers, like K7M-4Q2. For a household that isn\'t on any list yet, leave the box empty.', 'hsc-bed-tracker' ) );
+		}
+		if ( '' !== $code && ! self::code_is_live( $code ) ) {
 			return new WP_Error(
-				'hsc_hmis',
-				$same_day
-					? __( 'Enter the HMIS client ID, or tick “HMIS ID to follow” if the person doesn\'t have one yet.', 'hsc-bed-tracker' )
-					: __( 'Enter the HMIS client ID (letters, numbers and dashes only).', 'hsc-bed-tracker' )
+				'hsc_code',
+				sprintf(
+					/* translators: %s: referral code */
+					__( 'No household on a referral list has the code %s. Check the code. A code stops working once the household has moved in or left every list: leave the box empty to make a new one.', 'hsc-bed-tracker' ),
+					$code
+				)
 			);
 		}
 
 		// One open entry per household per shelter list. A same-day placement for a household
 		// already waiting on this shelter's list uses that entry (it keeps its history).
 		$existing = null;
-		if ( '' !== $hmis ) {
-			$existing = $same_day ? self::open_entry( $program_id, $hmis ) : null;
+		if ( '' !== $code ) {
+			$existing = $same_day ? self::open_entry( $program_id, $code ) : null;
 			if ( $existing && self::holds_bed( $existing ) ) {
 				return new WP_Error(
 					'hsc_duplicate',
 					sprintf(
-						/* translators: 1: HMIS client ID, 2: shelter */
-						__( 'HMIS %1$s already has a bed held at %2$s. Call the shelter: they can mark them moved in when they arrive.', 'hsc-bed-tracker' ),
-						$existing->hmis_id,
+						/* translators: 1: referral code, 2: shelter */
+						__( 'Code %1$s already has a bed held at %2$s. Call the shelter: they can mark them moved in when they arrive.', 'hsc-bed-tracker' ),
+						$existing->ref_code,
 						HSC_BT_Data::program_label( $program_id, true )
 					)
 				);
 			}
-			$dupe = $existing ? null : self::duplicate_error( $program_id, $hmis );
+			$dupe = $existing ? null : self::duplicate_error( $program_id, $code );
 			if ( $dupe ) {
 				return $dupe;
 			}
@@ -547,7 +610,6 @@ final class HSC_BT_Referrals {
 
 		$needs = array_values( array_intersect( (array) ( $data['needs'] ?? array() ), array_keys( self::needs() ) ) );
 		$score = ( isset( $data['vuln_score'] ) && '' !== $data['vuln_score'] ) ? min( 999, absint( $data['vuln_score'] ) ) : null;
-		$note  = self::clean_note( (string) ( $data['note'] ?? '' ) );
 
 		// Every bed type the household can use. A held bed is always one of them. A same-day
 		// placement is for the one bed outreach is driving them to.
@@ -601,18 +663,34 @@ final class HSC_BT_Referrals {
 		}
 
 		if ( $existing ) {
-			return self::same_day_existing( $existing, $bed_group_id, $room, $accepted, $adults, $children, $needs, $note );
+			return self::same_day_existing( $existing, $bed_group_id, $room, $accepted, $adults, $children, $needs );
 		}
 
-		// Two clicks (or two people) at once: only one request may add this household.
-		$lock = self::lock( $program_id, $hmis );
+		// Two clicks (or two people) at once: only one request may add this household. A new
+		// household is known by the form's one-time token, so a double press adds it once.
+		$once = preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $data['once'] ?? '' ) );
+		$lock = self::lock( $program_id, '' !== $code ? $code : 'new|' . $once . '|' . get_current_user_id() );
 		if ( ! $lock ) {
 			return new WP_Error( 'hsc_duplicate', __( 'This household is being added to this list right now. Check the list before trying again.', 'hsc-bed-tracker' ) );
 		}
-		$dupe = '' === $hmis ? null : self::duplicate_error( $program_id, $hmis );
+		if ( '' === $code && '' !== $once ) {
+			$done = (int) get_transient( 'hsc_once_' . $once );
+			if ( $done && self::get( $done ) ) {
+				self::unlock( $lock );
+				return $done;
+			}
+		}
+		$dupe = '' === $code ? null : self::duplicate_error( $program_id, $code );
 		if ( $dupe ) {
 			self::unlock( $lock );
 			return $dupe;
+		}
+		if ( '' === $code ) {
+			$code = self::new_code();
+			if ( '' === $code ) {
+				self::unlock( $lock );
+				return new WP_Error( 'hsc_db', __( 'Could not save. Please try again.', 'hsc-bed-tracker' ) );
+			}
 		}
 
 		$now = current_time( 'mysql', true );
@@ -624,13 +702,12 @@ final class HSC_BT_Referrals {
 				'room'         => $room,
 				'accepted'     => implode( ',', $accepted ),
 				'position'     => self::next_position( $program_id ),
-				'hmis_id'      => $hmis,
+				'ref_code'     => $code,
 				'adults'       => $adults,
 				'children'     => $children,
 				'needs'        => implode( ',', $needs ),
 				'vuln_score'   => $score,
 				'stage'        => $bed_group_id ? 'held' : 'waiting',
-				'note'         => $note,
 				'created_by'   => get_current_user_id(),
 				'created_at'   => $now,
 				'updated_at'   => $now,
@@ -641,6 +718,9 @@ final class HSC_BT_Referrals {
 			)
 		);
 		$id = (int) $wpdb->insert_id;
+		if ( $ok && '' !== $once ) {
+			set_transient( 'hsc_once_' . $once, $id, 10 * MINUTE_IN_SECONDS );
+		}
 		self::unlock( $lock );
 		if ( ! $ok ) {
 			return new WP_Error( 'hsc_db', __( 'Could not save. Please try again.', 'hsc-bed-tracker' ) );
@@ -687,7 +767,7 @@ final class HSC_BT_Referrals {
 	 *
 	 * @return int|WP_Error The entry's id.
 	 */
-	private static function same_day_existing( object $r, int $bed_group_id, string $room, array $accepted, int $adults, int $children, array $needs, string $note ) {
+	private static function same_day_existing( object $r, int $bed_group_id, string $room, array $accepted, int $adults, int $children, array $needs ) {
 		global $wpdb;
 		$now = current_time( 'mysql', true );
 		$set = array(
@@ -704,9 +784,6 @@ final class HSC_BT_Referrals {
 			'updated_at'   => $now,
 			'updated_by'   => get_current_user_id(),
 		);
-		if ( '' !== $note ) {
-			$set['note'] = $note;
-		}
 		$wpdb->update( self::table(), $set, array( 'id' => (int) $r->id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		HSC_BT_Data::flush_cache();
 		self::record_events( $r, 'hold', $set, false );
@@ -716,7 +793,7 @@ final class HSC_BT_Referrals {
 		return (int) $r->id;
 	}
 
-	/** Reporting event for a same-day placement. No HMIS ID: only whether one is still to follow. */
+	/** Reporting event for a same-day placement. No referral code. */
 	private static function same_day_event( object $row, bool $was_on_list ): void {
 		HSC_BT_Events::record(
 			'same_day_outreach',
@@ -726,8 +803,7 @@ final class HSC_BT_Referrals {
 				'referral_id'  => (int) $row->id,
 				'new_value'    => HSC_BT_Data::available( (int) $row->bed_group_id ),
 				'data'         => array(
-					'hmis_to_follow' => '' === (string) $row->hmis_id ? 1 : 0,
-					'was_on_list'    => $was_on_list ? 1 : 0,
+					'was_on_list' => $was_on_list ? 1 : 0,
 				) + HSC_BT_Events::household( $row ) + self::room_data( $row ),
 			)
 		);
@@ -738,41 +814,14 @@ final class HSC_BT_Referrals {
 		return ! empty( $r->same_day );
 	}
 
-	/** "HMIS 1234", or "HMIS ID to follow" for a same-day placement with no ID yet. */
+	/** "Code K7M-4Q2": how a household is named on every screen (never a name or HMIS ID). */
 	public static function who( object $r ): string {
-		// Viewers (read-only case workers) never see HMIS IDs on shelter lists.
+		// Viewers (read-only case workers) never see referral codes.
 		if ( HSC_BT_Access::is_viewer() ) {
 			return __( 'Household', 'hsc-bed-tracker' );
 		}
-		return '' !== (string) $r->hmis_id
-			/* translators: %s: HMIS client ID */
-			? sprintf( __( 'HMIS %s', 'hsc-bed-tracker' ), $r->hmis_id )
-			: __( 'HMIS ID to follow', 'hsc-bed-tracker' );
-	}
-
-	/** The day an HMIS ID to follow is due: one business day after the placement (Y-m-d, site time). */
-	public static function hmis_due( object $r ): string {
-		$day = strtotime( wp_date( 'Y-m-d', strtotime( $r->created_at . ' UTC' ) ) . ' 12:00' );
-		do {
-			$day += DAY_IN_SECONDS;
-		} while ( (int) gmdate( 'N', $day ) > 5 );
-		return gmdate( 'Y-m-d', $day );
-	}
-
-	public static function hmis_late( object $r ): bool {
-		return '' === (string) $r->hmis_id && wp_date( 'Y-m-d' ) > self::hmis_due( $r );
-	}
-
-	/**
-	 * Same-day placements this user made (or entries they referred) that still need an HMIS ID:
-	 * open or moved in, placed in the last 30 days.
-	 */
-	public static function hmis_to_follow( int $user_id ): array {
-		global $wpdb;
-		$table = self::table();
-		$since = gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE hmis_id = '' AND (created_by = %d OR placed_by = %d) AND stage IN ('waiting','held','intake_scheduled','intake_done','moved_in') AND created_at >= %s ORDER BY created_at ASC", $user_id, $user_id, $since ) );
+		/* translators: %s: referral code such as K7M-4Q2 */
+		return sprintf( __( 'Code %s', 'hsc-bed-tracker' ), (string) $r->ref_code );
 	}
 
 	/** Entries closed by close_others() in this request (for the success message). */
@@ -784,12 +833,12 @@ final class HSC_BT_Referrals {
 	 */
 	public static function close_others( object $r ): int {
 		global $wpdb;
-		if ( '' === (string) $r->hmis_id ) {
+		if ( '' === (string) $r->ref_code ) {
 			return 0;
 		}
 		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE LOWER(hmis_id) = %s AND id <> %d AND stage IN ('waiting','held','intake_scheduled','intake_done')", strtolower( (string) $r->hmis_id ), (int) $r->id ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE ref_code = %s AND id <> %d AND stage IN ('waiting','held','intake_scheduled','intake_done')", (string) $r->ref_code, (int) $r->id ) );
 		$now  = current_time( 'mysql', true );
 		foreach ( (array) $rows as $x ) {
 			$set = array(
@@ -810,7 +859,7 @@ final class HSC_BT_Referrals {
 		return count( (array) $rows );
 	}
 
-	/** Move-ins looked up once per page: lowercased HMIS ID => newest moved-in entries. */
+	/** Move-ins looked up once per page: referral code => newest moved-in entries. */
 	private static $moved_in_map = null;
 
 	/** Forget the cached move-ins (after a move-in, or between tests). */
@@ -820,12 +869,12 @@ final class HSC_BT_Referrals {
 
 	/**
 	 * Where this household has moved in at another shelter, if it has: the newest moved-in entry
-	 * with the same HMIS ID at a different program. Only for open entries, and only move-ins from
+	 * with the same referral code at a different program. Only for open entries, and only move-ins from
 	 * 30 days before the entry was added onward (an older stay is history, not a duplicate).
 	 * The entry stays on the list (Cory, Dec 9): staff see a warning and remove it themselves.
 	 */
 	public static function moved_in_elsewhere( object $r ): ?object {
-		if ( '' === (string) $r->hmis_id || ! self::is_open( $r ) ) {
+		if ( '' === (string) $r->ref_code || ! self::is_open( $r ) ) {
 			return null;
 		}
 		if ( null === self::$moved_in_map ) {
@@ -833,14 +882,14 @@ final class HSC_BT_Referrals {
 			$table = self::table();
 			$since = gmdate( 'Y-m-d H:i:s', time() - 400 * DAY_IN_SECONDS );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$rows               = $wpdb->get_results( $wpdb->prepare( "SELECT id, hmis_id, program_id, closed_at FROM {$table} WHERE stage = 'moved_in' AND hmis_id <> '' AND closed_at IS NOT NULL AND closed_at >= %s ORDER BY closed_at DESC", $since ) );
+			$rows               = $wpdb->get_results( $wpdb->prepare( "SELECT id, ref_code, program_id, closed_at FROM {$table} WHERE stage = 'moved_in' AND ref_code <> '' AND closed_at IS NOT NULL AND closed_at >= %s ORDER BY closed_at DESC", $since ) );
 			self::$moved_in_map = array();
 			foreach ( (array) $rows as $x ) {
-				self::$moved_in_map[ strtolower( (string) $x->hmis_id ) ][] = $x;
+				self::$moved_in_map[ (string) $x->ref_code ][] = $x;
 			}
 		}
 		$from = gmdate( 'Y-m-d H:i:s', strtotime( $r->created_at . ' UTC' ) - 30 * DAY_IN_SECONDS );
-		foreach ( self::$moved_in_map[ strtolower( (string) $r->hmis_id ) ] ?? array() as $x ) {
+		foreach ( self::$moved_in_map[ (string) $r->ref_code ] ?? array() as $x ) {
 			if ( (int) $x->program_id !== (int) $r->program_id && $x->closed_at >= $from ) {
 				return $x;
 			}
@@ -858,25 +907,25 @@ final class HSC_BT_Referrals {
 		);
 	}
 
-	/** The open entry for this HMIS ID on a shelter's list, if there is one. */
-	public static function open_entry( int $program_id, string $hmis ): ?object {
+	/** The open entry for this referral code on a shelter's list, if there is one. */
+	public static function open_entry( int $program_id, string $code ): ?object {
 		global $wpdb;
 		$stages = "'" . implode( "','", self::OPEN_STAGES ) . "'";
-		$row    = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE program_id = %d AND LOWER(hmis_id) = %s AND stage IN ($stages) ORDER BY id LIMIT 1", $program_id, strtolower( $hmis ) ) ); // phpcs:ignore WordPress.DB
+		$row    = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE program_id = %d AND ref_code = %s AND stage IN ($stages) ORDER BY id LIMIT 1", $program_id, $code ) ); // phpcs:ignore WordPress.DB
 		return $row ?: null;
 	}
 
 	/** One open entry per household per shelter list. */
-	public static function duplicate_error( int $program_id, string $hmis ): ?WP_Error {
-		$row = self::open_entry( $program_id, $hmis );
+	public static function duplicate_error( int $program_id, string $code ): ?WP_Error {
+		$row = self::open_entry( $program_id, $code );
 		if ( ! $row ) {
 			return null;
 		}
 		$stages = self::stages();
 		$intro  = sprintf(
-			/* translators: 1: HMIS client ID, 2: shelter name, 3: stage such as "On list" */
-			__( 'HMIS %1$s is already on the %2$s referral list (%3$s). A household can be on each shelter\'s list only once.', 'hsc-bed-tracker' ),
-			$row->hmis_id,
+			/* translators: 1: referral code, 2: shelter name, 3: stage such as "On list" */
+			__( 'Code %1$s is already on the %2$s referral list (%3$s). A household can be on each shelter\'s list only once.', 'hsc-bed-tracker' ),
+			$row->ref_code,
 			html_entity_decode( get_the_title( $row->program_id ), ENT_QUOTES, 'UTF-8' ),
 			$stages[ $row->stage ] ?? $row->stage
 		);
@@ -893,9 +942,9 @@ final class HSC_BT_Referrals {
 	 * Short lock so two requests at the same moment can't both add a household.
 	 * Uses the options table's unique key, so it works on MySQL and SQLite.
 	 */
-	private static function lock( int $program_id, string $hmis ): string {
+	private static function lock( int $program_id, string $key ): string {
 		global $wpdb;
-		$name = 'hsc_lock_' . md5( $program_id . '|' . strtolower( $hmis ) );
+		$name = 'hsc_lock_' . md5( $program_id . '|' . $key );
 		for ( $try = 0; $try < 2; $try++ ) {
 			$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $name, (string) time() ) ); // phpcs:ignore WordPress.DB
 			if ( 1 === (int) $wpdb->rows_affected ) {
@@ -916,19 +965,12 @@ final class HSC_BT_Referrals {
 		$wpdb->delete( $wpdb->options, array( 'option_name' => $name ) ); // phpcs:ignore WordPress.DB
 	}
 
-	/** Notes are short and must not carry names or phone numbers; strip anything that looks like a phone number. */
-	public static function clean_note( string $note ): string {
-		$note = sanitize_textarea_field( $note );
-		$note = preg_replace( '/\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{4}\b/', '[phone removed]', $note );
-		return mb_substr( $note, 0, 200 );
-	}
-
-	/** Can the current user change this referral's stage, bed, position and note? */
+	/** Can the current user change this referral's stage, bed and position? */
 	public static function can_manage( object $r ): bool {
 		return HSC_BT_Data::can_edit_program( (int) $r->program_id );
 	}
 
-	/** Navigators may release or edit the note on referrals they created. */
+	/** Navigators may remove or edit the household on referrals they created. */
 	public static function can_release( object $r ): bool {
 		$me = get_current_user_id();
 		return self::can_manage( $r ) || ( current_user_can( 'hsc_place_holds' ) && ( (int) $r->created_by === $me || ( self::is_same_day( $r ) && (int) $r->placed_by === $me ) ) );
@@ -1091,13 +1133,10 @@ final class HSC_BT_Referrals {
  *   undo_no_show                      Within 15 minutes: takes the no-show back, and the same bed if still free.
 	 *   remove       args: reason         Removes from the list (frees any bed).
 	 *   move_up / move_down  args: list    Reorder within one bed type's list.
-	 *   note         args: note           Edit the short note.
 	 *   set_types    args: accepted[]     Change the bed types the household can use. Unticking the held
 	 *                                     bed type releases the hold.
 	 *   edit_household args: adults, children, needs[], vuln_score   Fix the household details.
-	 *   set_hmis     args: hmis_id        Add the HMIS ID to a same-day placement saved as "HMIS ID to follow"
-	 *                                     (also once moved in). Closes the person's other open entries if moved in.
-	 * Navigators who referred the household may "remove", "edit_household", "set_hmis" and edit the "note".
+	 * Navigators who referred the household may "remove" and "edit_household".
 	 * Outreach who placed a household same-day may also mark it "moved_in".
 	 *
 	 * @return true|WP_Error
@@ -1109,12 +1148,12 @@ final class HSC_BT_Referrals {
 			return new WP_Error( 'hsc_missing', __( 'That referral no longer exists.', 'hsc-bed-tracker' ) );
 		}
 		$manage = self::can_manage( $r );
-		$own    = self::can_release( $r ) && in_array( $action, array( 'remove', 'note', 'edit_household', 'set_hmis' ), true );
+		$own    = self::can_release( $r ) && in_array( $action, array( 'remove', 'edit_household' ), true );
 		$own    = $own || ( 'moved_in' === $action && self::can_move_in( $r ) && self::holds_bed( $r ) );
 		if ( ! $manage && ! $own ) {
-			return new WP_Error( 'hsc_denied', __( 'Only the shelter can do that. You can remove a household you referred, or edit its details and note.', 'hsc-bed-tracker' ) );
+			return new WP_Error( 'hsc_denied', __( 'Only the shelter can do that. You can remove a household you referred, or edit its details.', 'hsc-bed-tracker' ) );
 		}
-		if ( ! self::is_open( $r ) && ! in_array( $action, array( 'note', 'set_hmis' ), true ) ) {
+		if ( ! self::is_open( $r ) ) {
 			return new WP_Error( 'hsc_closed', __( 'This referral is already closed.', 'hsc-bed-tracker' ) );
 		}
 
@@ -1304,35 +1343,6 @@ final class HSC_BT_Referrals {
 					HSC_BT_Log::add( 'referral', $id, (int) $r->program_id, 'referral_moved', HSC_BT_Data::plain_title( $list ) . ': now #' . $place );
 				}
 				return true;
-
-			case 'note':
-				$set = array( 'note' => self::clean_note( (string) ( $args['note'] ?? '' ) ) );
-				$log = 'note';
-				break;
-
-			case 'set_hmis':
-				// "HMIS ID to follow": add the ID once the person has one (open or moved in).
-				if ( '' !== (string) $r->hmis_id ) {
-					return new WP_Error( 'hsc_hmis', __( 'This household already has an HMIS client ID.', 'hsc-bed-tracker' ) );
-				}
-				$hmis = self::clean_hmis_id( (string) ( $args['hmis_id'] ?? '' ) );
-				if ( '' === $hmis ) {
-					return new WP_Error( 'hsc_hmis', __( 'Enter the HMIS client ID (letters, numbers and dashes only).', 'hsc-bed-tracker' ) );
-				}
-				if ( self::is_open( $r ) ) {
-					$dupe = self::duplicate_error( (int) $r->program_id, $hmis );
-					if ( $dupe ) {
-						return $dupe;
-					}
-				}
-				$set = array( 'hmis_id' => $hmis );
-				$log = 'HMIS ID added';
-				if ( 'moved_in' === $r->stage ) {
-					$after = static function () use ( $r, $hmis ) {
-						self::close_others( (object) array_merge( (array) $r, array( 'hmis_id' => $hmis ) ) );
-					};
-				}
-				break;
 
 			case 'set_types':
 				// The bed types this household can use. Only the shelter (or an HSC lead) can change

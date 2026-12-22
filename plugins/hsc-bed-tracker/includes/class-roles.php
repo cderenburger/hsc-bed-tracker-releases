@@ -50,7 +50,7 @@ final class HSC_BT_Roles {
 		$staff_base = array(
 			'read'            => true,
 			'hsc_view_board'  => true,
-			// Staff phone numbers, intake notes, HMIS IDs and notes: everyone but Viewers.
+			// Staff phone numbers, intake notes and referral codes: everyone but Viewers.
 			'hsc_see_private' => true,
 		);
 

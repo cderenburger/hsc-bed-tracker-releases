@@ -515,12 +515,7 @@ final class HSC_BT_Screens {
 				/* translators: %d: households */
 				$text .= ' ' . sprintf( _n( '%d needs attention.', '%d need attention.', $attention, 'hsc-bed-tracker' ), $attention );
 			}
-			$ids = count( HSC_BT_Referrals::hmis_to_follow( get_current_user_id() ) );
-			if ( $ids ) {
-				/* translators: %d: households */
-				$text .= ' ' . sprintf( _n( '%d HMIS ID to add.', '%d HMIS IDs to add.', $ids, 'hsc-bed-tracker' ), $ids );
-			}
-			$out .= self::home_tile( HSC_BT_Install::page_url( 'mine' ), __( 'My referrals', 'hsc-bed-tracker' ), $text, (bool) $ids );
+			$out .= self::home_tile( HSC_BT_Install::page_url( 'mine' ), __( 'My referrals', 'hsc-bed-tracker' ), $text );
 		}
 		if ( current_user_can( 'hsc_view_all_referrals' ) && ! HSC_BT_Access::is_viewer() ) {
 			$n    = array_sum( HSC_BT_Referrals::open_counts() );
@@ -817,7 +812,7 @@ final class HSC_BT_Screens {
 			if ( $held ) {
 				$out .= '<p class="hsc-help">' . esc_html(
 					sprintf(
-						/* translators: %s: HMIS client IDs */
+						/* translators: %s: referral codes */
 						__( 'On hold for: %s', 'hsc-bed-tracker' ),
 						implode( ', ', array_map( static fn( $x ) => HSC_BT_Referrals::who( $x ) . ( HSC_BT_Rooms::is_whole( $x ) ? ' (' . __( 'whole room', 'hsc-bed-tracker' ) . ')' : '' ), $held ) )
 					)
@@ -1228,7 +1223,7 @@ final class HSC_BT_Screens {
 			$retry = null; // Same-day: the form below keeps what was typed; there is no list to fall back to.
 		}
 		?>
-		<p class="hsc-privacy" id="hsc-privacy"><strong><?php esc_html_e( 'Privacy:', 'hsc-bed-tracker' ); ?></strong> <?php esc_html_e( 'Do not enter names, birth dates, phone numbers or health details. Pass contact details to the shelter by phone.', 'hsc-bed-tracker' ); ?></p>
+		<p class="hsc-privacy" id="hsc-privacy"><strong><?php esc_html_e( 'Privacy:', 'hsc-bed-tracker' ); ?></strong> <?php esc_html_e( 'This tracker holds no names, birth dates, HMIS IDs, phone numbers or health details. Tell the shelter who is coming by phone.', 'hsc-bed-tracker' ); ?></p>
 
 		<?php
 		// Data for the live "needs don't fit this bed type" check in hsc.js. The server checks again.
@@ -1252,7 +1247,7 @@ final class HSC_BT_Screens {
 				'open'     => __( '%1$s (%2$d open)', 'hsc-bed-tracker' ),
 				/* translators: 1: bed type, 2: needs */
 				'reservedNav'     => __( '%1$s is kept for households listed as “%2$s”. Check that need if it applies, or choose another bed type. The shelter can place other households there when nobody who needs it is waiting.', 'hsc-bed-tracker' ),
-				/* translators: 1: bed type, 2: needs, 3: HMIS client IDs */
+				/* translators: 1: bed type, 2: needs, 3: referral codes */
 				'reservedShelter' => __( '%1$s is kept for households listed as “%2$s”, and these are waiting at this shelter: %3$s. Hold it for one of them first. If one can\'t take it, remove them from the list or fix their needs.', 'hsc-bed-tracker' ),
 				'noteUnmet'       => __( '(does not meet needs)', 'hsc-bed-tracker' ),
 				'noteKept'        => __( '(kept for households that need it)', 'hsc-bed-tracker' ),
@@ -1305,25 +1300,16 @@ final class HSC_BT_Screens {
 			<input type="hidden" name="program_id" value="<?php echo (int) $program_id; ?>">
 			<input type="hidden" name="bed_group_id" value="<?php echo (int) $bed; ?>" data-bed="<?php echo (int) $bed; ?>">
 			<input type="hidden" name="from_bed" value="<?php echo (int) $from; ?>">
+			<input type="hidden" name="once" value="<?php echo esc_attr( wp_generate_password( 16, false ) ); ?>">
 			<?php if ( $same_day ) : ?>
 				<input type="hidden" name="same_day" value="1">
 				<input type="hidden" name="kind" value="<?php echo esc_attr( $kind ); ?>">
-				<div class="hsc-field">
-					<label for="hsc-hmis"><?php esc_html_e( 'HMIS client ID', 'hsc-bed-tracker' ); ?></label>
-					<input type="text" id="hsc-hmis" name="hmis_id" value="<?php echo esc_attr( (string) ( $prev['hmis_id'] ?? '' ) ); ?>" maxlength="32" pattern="[A-Za-z0-9\-]+" autocomplete="off" inputmode="text" aria-describedby="hsc-hmis-help">
-					<p class="hsc-help" id="hsc-hmis-help"><?php esc_html_e( 'Letters, numbers and dashes only. No ID yet? Leave it empty and tick the box below.', 'hsc-bed-tracker' ); ?></p>
-				</div>
-				<div class="hsc-field hsc-field--checkbox">
-					<label for="hsc-hmis-later"><input type="checkbox" id="hsc-hmis-later" name="hmis_later" value="1" aria-describedby="hsc-hmis-later-help" <?php checked( ! empty( $prev['hmis_later'] ) ); ?>> <?php esc_html_e( 'HMIS ID to follow', 'hsc-bed-tracker' ); ?></label>
-					<p class="hsc-help" id="hsc-hmis-later-help"><?php esc_html_e( 'The person has no HMIS ID yet. Add it on My referrals within one business day.', 'hsc-bed-tracker' ); ?></p>
-				</div>
-			<?php else : ?>
-			<div class="hsc-field">
-				<label for="hsc-hmis"><?php esc_html_e( 'HMIS client ID (required)', 'hsc-bed-tracker' ); ?></label>
-				<input type="text" id="hsc-hmis" name="hmis_id" value="<?php echo esc_attr( (string) ( $prev['hmis_id'] ?? '' ) ); ?>" required maxlength="32" pattern="[A-Za-z0-9\-]+" autocomplete="off" inputmode="text" aria-describedby="hsc-hmis-help">
-				<p class="hsc-help" id="hsc-hmis-help"><?php esc_html_e( 'Letters, numbers and dashes only.', 'hsc-bed-tracker' ); ?></p>
-			</div>
 			<?php endif; ?>
+			<div class="hsc-field">
+				<label for="hsc-code"><?php esc_html_e( 'Referral code (only if already on another list)', 'hsc-bed-tracker' ); ?></label>
+				<input type="text" id="hsc-code" name="ref_code" class="hsc-code-input" value="<?php echo esc_attr( (string) ( $prev['ref_code'] ?? '' ) ); ?>" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="hsc-code-help">
+				<p class="hsc-help" id="hsc-code-help"><?php esc_html_e( 'New household? Leave this empty: the tracker makes a code when you save. Already on another shelter\'s list? Enter that code, like K7M-4Q2, so every shelter sees it is the same household.', 'hsc-bed-tracker' ); ?></p>
+			</div>
 			<fieldset class="hsc-row">
 				<legend><?php esc_html_e( 'Household', 'hsc-bed-tracker' ); ?></legend>
 				<div class="hsc-field">
@@ -1374,10 +1360,6 @@ final class HSC_BT_Screens {
 				<label for="hsc-score"><?php esc_html_e( 'HSC vulnerability score (optional)', 'hsc-bed-tracker' ); ?></label>
 				<input type="number" id="hsc-score" name="vuln_score" value="<?php echo esc_attr( (string) ( $prev['vuln_score'] ?? '' ) ); ?>" min="0" max="999" inputmode="numeric">
 			</div>
-			<div class="hsc-field">
-				<label for="hsc-note"><?php esc_html_e( 'Short note for the shelter (optional)', 'hsc-bed-tracker' ); ?></label>
-				<textarea id="hsc-note" name="note" rows="3" maxlength="200" aria-describedby="hsc-privacy"><?php echo esc_textarea( (string) ( $prev['note'] ?? '' ) ); ?></textarea>
-			</div>
 			<button type="submit" class="hsc-btn hsc-btn--primary hsc-btn--wide" data-hsc-submit><?php echo esc_html( $same_day ? __( 'Place today: take this bed', 'hsc-bed-tracker' ) : ( $bed ? __( 'Hold this bed', 'hsc-bed-tracker' ) : __( 'Add to referral list', 'hsc-bed-tracker' ) ) ); ?></button>
 		</form>
 		<?php if ( $retry ) : ?>
@@ -1393,7 +1375,7 @@ final class HSC_BT_Screens {
 	 */
 	private static function retry_box( array $data, int $program_id ): string {
 		$fields = '';
-		foreach ( array( 'program_id', 'hmis_id', 'adults', 'children', 'vuln_score', 'note' ) as $key ) {
+		foreach ( array( 'program_id', 'ref_code', 'adults', 'children', 'vuln_score' ) as $key ) {
 			$fields .= sprintf( '<input type="hidden" name="%s" value="%s">', esc_attr( $key ), esc_attr( (string) ( $data[ $key ] ?? '' ) ) );
 		}
 		$fields .= '<input type="hidden" name="bed_group_id" value="0">';
@@ -1417,9 +1399,8 @@ final class HSC_BT_Screens {
 				<?php
 				echo esc_html(
 					sprintf(
-						/* translators: 1: HMIS client ID, 2: household, 3: shelter, 4: bed types */
-						__( 'No bed was held. HMIS %1$s (%2$s) can go on the %3$s referral list now, for: %4$s. The shelter can hold space for them when it opens.', 'hsc-bed-tracker' ),
-						(string) $data['hmis_id'],
+						/* translators: 1: household, 2: shelter, 3: bed types */
+						__( 'No bed was held. This household (%1$s) can go on the %2$s referral list now, for: %3$s. The shelter can hold space for them when it opens.', 'hsc-bed-tracker' ),
 						HSC_BT_Referrals::household_text( $household ),
 						get_the_title( $program_id ),
 						implode( ', ', $types )
@@ -1541,25 +1522,7 @@ final class HSC_BT_Screens {
 			) . '</p>';
 		}
 
-		// Same-day placements still waiting for their HMIS ID (open or already moved in).
-		$to_add = HSC_BT_Referrals::hmis_to_follow( $user );
-		if ( $to_add ) {
-			$late = count( array_filter( $to_add, array( 'HSC_BT_Referrals', 'hmis_late' ) ) );
-			$out .= '<section class="hsc-hmis-todo' . ( $late ? ' hsc-hmis-todo--late' : '' ) . '" aria-labelledby="hsc-hmis-todo-title"><h3 id="hsc-hmis-todo-title">' . esc_html(
-				/* translators: %d: households */
-				sprintf( _n( 'HMIS ID to add (%d)', 'HMIS IDs to add (%d)', count( $to_add ), 'hsc-bed-tracker' ), count( $to_add ) )
-			) . '</h3><ul class="hsc-list">';
-			foreach ( $to_add as $r ) {
-				$stages = HSC_BT_Referrals::stages();
-				$out   .= '<li class="hsc-card" id="hmis-task-' . (int) $r->id . '"><p><strong>' . esc_html( HSC_BT_Data::program_label( (int) $r->program_id ) ) . '</strong>: '
-					. esc_html( HSC_BT_Referrals::household_text( $r ) ) . ' · '
-					. esc_html( $stages[ $r->stage ] ?? $r->stage ) . ' · '
-					/* translators: %s: date */
-					. esc_html( sprintf( __( 'placed %s', 'hsc-bed-tracker' ), wp_date( 'D, M j', strtotime( $r->created_at . ' UTC' ) ) ) ) . '</p>'
-					. self::hmis_form( $r, 'hmis-todo' ) . '</li>';
-			}
-			$out .= '</ul></section>';
-		}
+		$out .= self::code_records_help();
 
 		// Needs attention: a short list of links to the cards below.
 		$attention = array();
@@ -1583,7 +1546,7 @@ final class HSC_BT_Screens {
 					$out .= sprintf(
 						'<li><a href="#referral-%1$d">%2$s</a>: %3$s</li>',
 						(int) $r->id,
-						/* translators: 1: "HMIS 1234" or "HMIS ID to follow", 2: shelter */
+						/* translators: 1: "Code K7M-4Q2", 2: shelter */
 						esc_html( sprintf( __( '%1$s at %2$s', 'hsc-bed-tracker' ), HSC_BT_Referrals::who( $r ), HSC_BT_Data::program_label( (int) $r->program_id, true ) ) ),
 						esc_html( $reminders[ (int) $r->id ] )
 					);
@@ -1601,7 +1564,7 @@ final class HSC_BT_Screens {
 					$out .= sprintf(
 						'<li><a href="#referral-%1$d">%2$s</a>: %3$s</li>',
 						(int) $r->id,
-						/* translators: 1: "HMIS 1234" or "HMIS ID to follow", 2: shelter */
+						/* translators: 1: "Code K7M-4Q2", 2: shelter */
 						esc_html( sprintf( __( '%1$s at %2$s', 'hsc-bed-tracker' ), HSC_BT_Referrals::who( $r ), HSC_BT_Data::program_label( (int) $r->program_id, true ) ) ),
 						esc_html( implode( '; ', $attention[ (int) $r->id ] ) )
 					);
@@ -1653,7 +1616,6 @@ final class HSC_BT_Screens {
 				$out .= sprintf(
 					'<li><details class="hsc-details hsc-referral-fold" id="referral-%1$d-fold"><summary><span class="hsc-referral-fold__id">%2$s</span> <span class="hsc-badge hsc-badge--stage-%3$s">%4$s</span><span class="hsc-referral-fold__places">%5$s</span></summary>%6$s</details></li>',
 					(int) $r->id,
-					/* translators: %s: HMIS client ID */
 					esc_html( HSC_BT_Referrals::who( $r ) ),
 					esc_attr( $r->stage ),
 					esc_html( $stages[ $r->stage ] ?? $r->stage ),
@@ -1672,7 +1634,6 @@ final class HSC_BT_Screens {
 			foreach ( $closed as $r ) {
 				$out .= sprintf(
 					'<li>%1$s, %2$s: <strong>%3$s</strong> <span class="hsc-count">%4$s</span></li>',
-					/* translators: %s: HMIS client ID */
 					esc_html( HSC_BT_Referrals::who( $r ) ),
 					esc_html( HSC_BT_Data::program_label( (int) $r->program_id, true ) ),
 					esc_html( $reasons[ $r->close_reason ] ?? ( HSC_BT_Referrals::stages()[ $r->stage ] ?? $r->stage ) ),
@@ -1687,7 +1648,7 @@ final class HSC_BT_Screens {
 	/**
 	 * Every open referral at every shelter, from every navigator, outreach worker and shelter,
 	 * grouped by shelter like My referrals. For staff who can see every shelter's list; never Viewers.
-	 * Filters (plain GET form, works without JavaScript): shelter, referred by, HMIS ID.
+	 * Filters (plain GET form, works without JavaScript): shelter, referred by, referral code.
 	 */
 	public static function all_referrals(): string {
 		if ( ! current_user_can( 'hsc_view_all_referrals' ) || HSC_BT_Access::is_viewer() ) {
@@ -1699,7 +1660,7 @@ final class HSC_BT_Screens {
 		// phpcs:disable WordPress.Security.NonceVerification
 		$f_program = isset( $_GET['shelter'] ) ? absint( $_GET['shelter'] ) : 0;
 		$f_user    = isset( $_GET['by'] ) ? absint( $_GET['by'] ) : 0;
-		$find      = isset( $_GET['find'] ) ? HSC_BT_Referrals::clean_hmis_id( (string) wp_unslash( $_GET['find'] ) ) : '';
+		$find      = isset( $_GET['find'] ) ? self::find_text( (string) wp_unslash( $_GET['find'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification
 
 		$all = HSC_BT_Referrals::all_open();
@@ -1737,7 +1698,7 @@ final class HSC_BT_Screens {
 			$out .= '<option value="' . (int) $uid . '"' . selected( $f_user, $uid, false ) . '>' . esc_html( $name ) . '</option>';
 		}
 		$out .= '</select></div>';
-		$out .= '<div class="hsc-field"><label for="hsc-all-find">' . esc_html__( 'Find HMIS ID', 'hsc-bed-tracker' ) . '</label><input type="search" id="hsc-all-find" name="find" value="' . esc_attr( $find ) . '" autocomplete="off"></div>';
+		$out .= '<div class="hsc-field"><label for="hsc-all-find">' . esc_html__( 'Find referral code', 'hsc-bed-tracker' ) . '</label><input type="search" id="hsc-all-find" name="find" value="' . esc_attr( $find ) . '" autocomplete="off"></div>';
 		$out .= '<button type="submit" class="hsc-btn hsc-btn--secondary">' . esc_html__( 'Show', 'hsc-bed-tracker' ) . '</button>';
 		$filtered = $f_program || $f_user || '' !== $find;
 		if ( $filtered ) {
@@ -1750,7 +1711,7 @@ final class HSC_BT_Screens {
 				$all,
 				static fn( $r ) => ( ! $f_program || (int) $r->program_id === $f_program )
 					&& ( ! $f_user || HSC_BT_Referrals::referrer_id( $r ) === $f_user || (int) $r->created_by === $f_user )
-					&& ( '' === $find || false !== stripos( (string) $r->hmis_id, $find ) )
+					&& ( '' === $find || self::code_matches( $r, $find ) )
 			)
 		);
 		$by_program = array();
@@ -1791,7 +1752,7 @@ final class HSC_BT_Screens {
 					$out .= sprintf(
 						'<li><a href="#referral-%1$d">%2$s</a>: %3$s</li>',
 						(int) $r->id,
-						/* translators: 1: "HMIS 1234" or "HMIS ID to follow", 2: shelter */
+						/* translators: 1: "Code K7M-4Q2", 2: shelter */
 						esc_html( sprintf( __( '%1$s at %2$s', 'hsc-bed-tracker' ), HSC_BT_Referrals::who( $r ), HSC_BT_Data::program_label( (int) $r->program_id, true ) ) ),
 						esc_html( implode( '; ', $attention[ (int) $r->id ] ) )
 					);
@@ -1880,18 +1841,18 @@ final class HSC_BT_Screens {
 		if ( $contacts ) {
 			$out .= '<details class="hsc-details"><summary>' . esc_html__( 'Staff contacts', 'hsc-bed-tracker' ) . '</summary>' . $contacts . '</details>';
 		}
-		// Find one household by HMIS ID (works without JavaScript: the list reloads filtered).
-		// Viewers don't see HMIS IDs, so they get no search by ID either.
+		// Find one household by referral code (works without JavaScript: the list reloads filtered).
+		// Viewers don't see referral codes, so they get no search by code either.
 		$viewer = HSC_BT_Access::is_viewer();
-		$find   = ! $viewer && isset( $_GET['find'] ) ? HSC_BT_Referrals::clean_hmis_id( (string) wp_unslash( $_GET['find'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$find   = ! $viewer && isset( $_GET['find'] ) ? self::find_text( (string) wp_unslash( $_GET['find'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( '' !== $find ) {
-			$rows = array_values( array_filter( $rows, static fn( $x ) => false !== stripos( (string) $x->hmis_id, $find ) ) );
+			$rows = array_values( array_filter( $rows, static fn( $x ) => self::code_matches( $x, $find ) ) );
 		}
 		$fid  = 'hsc-find-' . $program_id;
-		$out .= $viewer ? '<p class="hsc-help">' . esc_html__( 'You can look but not change anything. HMIS IDs, notes and shelter staff phone numbers are hidden.', 'hsc-bed-tracker' ) . '</p>' : ( '<form class="hsc-find" method="get" role="search" aria-label="' . esc_attr__( 'Find a household', 'hsc-bed-tracker' ) . '">'
+		$out .= $viewer ? '<p class="hsc-help">' . esc_html__( 'You can look but not change anything. Referral codes and shelter staff phone numbers are hidden.', 'hsc-bed-tracker' ) . '</p>' : ( '<form class="hsc-find" method="get" role="search" aria-label="' . esc_attr__( 'Find a household', 'hsc-bed-tracker' ) . '">'
 			. '<input type="hidden" name="program" value="' . (int) $program_id . '">'
 			. ( $show_closed ? '<input type="hidden" name="closed" value="1">' : '' )
-			. '<div class="hsc-field"><label for="' . esc_attr( $fid ) . '">' . esc_html__( 'Find HMIS ID', 'hsc-bed-tracker' ) . '</label>'
+			. '<div class="hsc-field"><label for="' . esc_attr( $fid ) . '">' . esc_html__( 'Find referral code', 'hsc-bed-tracker' ) . '</label>'
 			. '<input type="search" id="' . esc_attr( $fid ) . '" name="find" value="' . esc_attr( $find ) . '" autocomplete="off"></div>'
 			. '<button type="submit" class="hsc-btn hsc-btn--secondary">' . esc_html__( 'Find', 'hsc-bed-tracker' ) . '</button>'
 			. ( '' !== $find ? ' <a class="hsc-btn hsc-btn--link" href="' . esc_url( HSC_BT_Install::page_url( 'referrals', array( 'program' => $program_id ) ) ) . '">' . esc_html__( 'Show everyone', 'hsc-bed-tracker' ) . '</a>' : '' )
@@ -1900,6 +1861,7 @@ final class HSC_BT_Screens {
 			/* translators: 1: search, 2: number found */
 			$out .= '<p class="hsc-help" role="status">' . esc_html( sprintf( _n( '%2$d household matches “%1$s”.', '%2$d households match “%1$s”.', count( $rows ), 'hsc-bed-tracker' ), $find, count( $rows ) ) ) . '</p>';
 		}
+		$out .= $viewer ? '' : self::code_records_help();
 		$out .= '<p class="hsc-help">' . esc_html(
 			$autoclose
 				/* translators: %d: days */
@@ -2015,10 +1977,7 @@ final class HSC_BT_Screens {
 						?>
 					</span>
 				<?php endif; ?>
-				<?php
-				/* translators: %s: HMIS client ID */
-				echo esc_html( HSC_BT_Referrals::who( $r ) );
-				?>
+				<?php echo self::who_html( $r ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 				<span class="hsc-badge hsc-badge--stage-<?php echo esc_attr( $r->stage ); ?>"><?php echo esc_html( $stages[ $r->stage ] ?? $r->stage ); ?></span>
 				<?php if ( HSC_BT_Referrals::is_same_day( $r ) ) : ?>
 					<span class="hsc-badge hsc-badge--same-day"><?php esc_html_e( 'Placed today by outreach', 'hsc-bed-tracker' ); ?></span>
@@ -2115,16 +2074,9 @@ final class HSC_BT_Screens {
 					<dt><?php esc_html_e( 'Reason', 'hsc-bed-tracker' ); ?></dt>
 					<dd><?php echo esc_html( $reasons[ $r->close_reason ] ); ?></dd>
 				<?php endif; ?>
-				<?php if ( '' !== (string) $r->note && ! HSC_BT_Access::is_viewer() ) : ?>
-					<dt><?php esc_html_e( 'Note', 'hsc-bed-tracker' ); ?></dt>
-					<dd><?php echo esc_html( $r->note ); ?></dd>
-				<?php endif; ?>
 			</dl>
 
 			<?php
-			if ( '' === (string) $r->hmis_id && ( $manage || $release ) ) {
-				echo self::hmis_form( $r ); // phpcs:ignore WordPress.Security.EscapeOutput
-			}
 			if ( $open && ! $manage && $holding && HSC_BT_Referrals::can_move_in( $r ) ) {
 				// Outreach who placed them same-day marks them moved in at drop-off.
 				echo '<div class="hsc-actions">' . self::action_form( $r, 'moved_in', __( 'Moved in', 'hsc-bed-tracker' ), '', 'primary', HSC_BT_Referrals::who( $r ) ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput
@@ -2139,7 +2091,7 @@ final class HSC_BT_Screens {
 				echo self::referral_actions( $r, $rank, $total, $list ); // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			if ( $open && ( $manage || $release ) ) {
-				echo self::referral_remove_and_note( $r, $manage ); // phpcs:ignore WordPress.Security.EscapeOutput
+				echo self::referral_remove( $r, $manage ); // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			?>
 		</article>
@@ -2147,25 +2099,32 @@ final class HSC_BT_Screens {
 		return (string) ob_get_clean();
 	}
 
-	/** "HMIS ID to follow": when it is due, and a small form to add it. */
-	private static function hmis_form( object $r, string $prefix = 'hmis' ): string {
-		$id   = (int) $r->id;
-		$late = HSC_BT_Referrals::hmis_late( $r );
-		$due  = wp_date( 'l, F j', strtotime( HSC_BT_Referrals::hmis_due( $r ) . ' 12:00' ) );
-		$out  = '<div class="hsc-hmis-due' . ( $late ? ' hsc-hmis-due--late' : '' ) . '"><p>' . esc_html(
-			$late
-				/* translators: %s: date */
-				? sprintf( __( 'HMIS ID late: it was due %s. Add it now.', 'hsc-bed-tracker' ), $due )
-				/* translators: %s: date */
-				: sprintf( __( 'HMIS ID to follow: add it by %s.', 'hsc-bed-tracker' ), $due )
-		) . '</p>';
-		$fields = sprintf(
-			'<div class="hsc-field"><label for="%3$s-%1$d">%2$s</label><input type="text" id="%3$s-%1$d" name="hmis_id" required maxlength="32" pattern="[A-Za-z0-9\-]+" autocomplete="off"></div>',
-			$id,
-			esc_html__( 'HMIS client ID', 'hsc-bed-tracker' ),
-			esc_attr( $prefix )
-		);
-		return $out . self::action_form( $r, 'set_hmis', __( 'Add HMIS ID', 'hsc-bed-tracker' ), $fields, 'primary' ) . '</div>';
+	/** "Code K7M-4Q2" for a card title, with the code itself marked up to stand out. */
+	private static function who_html( object $r ): string {
+		if ( HSC_BT_Access::is_viewer() ) {
+			return esc_html( HSC_BT_Referrals::who( $r ) );
+		}
+		/* translators: %s: referral code such as K7M-4Q2 */
+		$text = esc_html( sprintf( __( 'Code %s', 'hsc-bed-tracker' ), '%%CODE%%' ) );
+		return str_replace( '%%CODE%%', '<span class="hsc-code">' . esc_html( (string) $r->ref_code ) . '</span>', $text );
+	}
+
+	/** A typed search for a referral code, as letters and digits only ("k7m 4q" -> "K7M4Q"). */
+	private static function find_text( string $raw ): string {
+		return substr( strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $raw ) ), 0, 6 );
+	}
+
+	/** Does this entry's referral code contain the search (dashes ignored)? */
+	private static function code_matches( object $r, string $find ): bool {
+		return false !== strpos( str_replace( '-', '', (string) $r->ref_code ), $find );
+	}
+
+	/**
+	 * Plain words for staff on referral pages: the tracker never says who a code belongs to, so
+	 * each agency writes the code in its own records.
+	 */
+	private static function code_records_help(): string {
+		return '<p class="hsc-help hsc-code-help">' . esc_html__( 'Each household has a referral code instead of a name or HMIS ID. When you learn who a code belongs to, write the code in your agency\'s own secure client records. This tracker never stores who a code belongs to.', 'hsc-bed-tracker' ) . '</p>';
 	}
 
 	/**
@@ -2179,10 +2138,7 @@ final class HSC_BT_Screens {
 		$out   .= '<h4 id="referral-' . $id . '-' . $list . '-title" class="hsc-card__title"><span class="hsc-rank">' . esc_html(
 			/* translators: 1: place in list, 2: list size */
 			sprintf( __( '#%1$d of %2$d', 'hsc-bed-tracker' ), $rank, $total )
-		) . '</span> ' . esc_html(
-			/* translators: %s: HMIS client ID */
-			HSC_BT_Referrals::who( $r )
-		) . ' <span class="hsc-badge hsc-badge--stage-' . esc_attr( $r->stage ) . '">' . esc_html( $stages[ $r->stage ] ?? $r->stage ) . '</span>'
+		) . '</span> ' . self::who_html( $r ) . ' <span class="hsc-badge hsc-badge--stage-' . esc_attr( $r->stage ) . '">' . esc_html( $stages[ $r->stage ] ?? $r->stage ) . '</span>'
 			. ( HSC_BT_Referrals::moved_in_elsewhere( $r ) ? ' <span class="hsc-badge hsc-badge--moved-elsewhere">' . esc_html__( 'Moved in elsewhere', 'hsc-bed-tracker' ) . '</span>' : '' ) . '</h4>';
 		$out   .= '<p>' . esc_html( HSC_BT_Referrals::household_text( $r ) ) . '. <a href="#referral-' . $id . '">' . esc_html(
 			/* translators: %s: bed type */
@@ -2433,7 +2389,7 @@ final class HSC_BT_Screens {
 			return '';
 		}
 		$text = sprintf(
-			/* translators: 1: bed type, 2: HMIS client IDs */
+			/* translators: 1: bed type, 2: referral codes */
 			__( '%1$s is kept for households that need it. This household doesn\'t, and these do and are now waiting: %2$s.', 'hsc-bed-tracker' ),
 			HSC_BT_Rooms::place_label( (int) $r->bed_group_id, (string) $r->room ),
 			implode( ', ', $waiting )
@@ -2456,8 +2412,8 @@ final class HSC_BT_Screens {
 		return $out;
 	}
 
-	/** "Bed types household can use" (shelter only), "Edit household", "Remove from list" with a reason, and the note editor. */
-	private static function referral_remove_and_note( object $r, bool $manage ): string {
+	/** "Bed types household can use" (shelter only), "Edit household", "Remove from list" with a reason. */
+	private static function referral_remove( object $r, bool $manage ): string {
 		$id      = (int) $r->id;
 		$holding = HSC_BT_Referrals::holds_bed( $r );
 		$out     = '';
@@ -2537,16 +2493,8 @@ final class HSC_BT_Screens {
 			sprintf( '<div class="hsc-field"><label for="reason-%1$d">%2$s</label><select id="reason-%1$d" name="reason" required>%3$s</select></div>', $id, esc_html__( 'Why is the household coming off the list?', 'hsc-bed-tracker' ), $options ),
 			'secondary'
 		);
-		$note = self::action_form(
-			$r,
-			'note',
-			__( 'Save note', 'hsc-bed-tracker' ),
-			sprintf( '<div class="hsc-field"><label for="note-%1$d">%2$s</label><textarea id="note-%1$d" name="note" rows="2" maxlength="200">%3$s</textarea></div>', $id, esc_html__( 'Note (no names or phone numbers)', 'hsc-bed-tracker' ), esc_textarea( (string) $r->note ) ),
-			'secondary'
-		);
 		return $out
-			. '<details class="hsc-details"><summary>' . esc_html__( 'Remove from list', 'hsc-bed-tracker' ) . '</summary>' . $remove . '</details>'
-			. '<details class="hsc-details"><summary>' . esc_html__( 'Edit note', 'hsc-bed-tracker' ) . '</summary>' . $note . '</details>';
+			. '<details class="hsc-details"><summary>' . esc_html__( 'Remove from list', 'hsc-bed-tracker' ) . '</summary>' . $remove . '</details>';
 	}
 
 	/* ---------- Public status ---------- */
